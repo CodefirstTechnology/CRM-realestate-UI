@@ -69,11 +69,10 @@ export class UserStatusSignalRService {
 
   async start(): Promise<void> {
     if (this.hubConnection?.state === HubConnectionState.Connected || this.isStarting) return;
-    const baseHub = (
-      environment.hubUrl || `${(environment.apiUrl || '/api').replace(/\/$/, '')}/hubs/user-status`
-    ).replace(/\/$/, '');
+    const rawHub = (environment.hubUrl || '/hubs').replace(/\/$/, '');
+    const hubPath = rawHub.endsWith('/user-status') ? rawHub : `${rawHub}/user-status`;
     const uid = this.auth.user()?.id;
-    const hubUrl = `${baseHub}${uid ? `?userId=${uid}` : ''}`;
+    const hubUrl = `${hubPath}${uid ? `?userId=${uid}` : ''}`;
     this.isStarting = true;
 
     try {
