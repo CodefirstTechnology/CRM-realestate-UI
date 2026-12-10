@@ -1,0 +1,19 @@
+# Dependencies & build output
+node_modules/
+dist/
+.angular/
+out-tsc/
+coverage/
+
+# Environment & secrets
+.env
+.env.*
+
+# Logs & OS/IDE artifacts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

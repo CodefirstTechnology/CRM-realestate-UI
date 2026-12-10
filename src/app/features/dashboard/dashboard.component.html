@@ -1,0 +1,317 @@
+<div class="re-page">
+  <header class="re-head">
+    <div>
+      <p class="re-eyebrow">Real Estate Operations</p>
+      <h1 class="re-title">Agency Overview</h1>
+      <p class="re-sub">Live property inventory, buyer inquiries, scheduled site visits, and booking commissions.</p>
+    </div>
+    <div class="re-actions">
+      <button type="button" class="leads__btn leads__btn--ghost" (click)="load()">Refresh</button>
+      <a routerLink="/properties" class="leads__btn leads__btn--solid">+ Add Property</a>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="card p-8 text-center text-sm" style="color: var(--text-muted)">Loading real estate analytics...</div>
+  } @else if (data(); as d) {
+    <section class="sales-dash__kpi-strip" aria-label="Key real estate metrics">
+      <button type="button" class="sales-dash__kpi sales-dash__kpi--click" (click)="go('/properties')">
+        <span class="sales-dash__kpi-label">Available Properties</span>
+        <span class="sales-dash__kpi-value">{{ d.kpis.availableProperties }}</span>
+        <span class="sales-dash__kpi-sub">Ready for buyer matching &rarr;</span>
+      </button>
+
+      <button type="button" class="sales-dash__kpi sales-dash__kpi--click" (click)="go('/leads')">
+        <span class="sales-dash__kpi-label">Active Buyer Leads</span>
+        <span class="sales-dash__kpi-value">{{ d.kpis.activeBuyerLeads }}</span>
+        <span class="sales-dash__kpi-sub">In active qualification &rarr;</span>
+      </button>
+
+      <div
+        class="sales-dash__kpi sales-dash__kpi--click"
+        role="button"
+        tabindex="0"
+        (click)="openVisitsModal()"
+        (keydown.enter)="openVisitsModal()"
+      >
+        <div class="kpi-visit-head">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="sales-dash__kpi-label">Site Visits</span>
+            <span class="leads__tag leads__tag--accent kpi-visit-badge">{{ selectedDateBadge() }}</span>
+          </div>
+          <input
+            type="date"
+            class="kpi-date-input"
+            [value]="selectedVisitDate()"
+            (change)="onVisitDateChange($event)"
+            (click)="$event.stopPropagation()"
+            (keydown.enter)="$event.stopPropagation()"
+            aria-label="Filter site visits by date"
+            title="Select date for site visits"
+          />
+        </div>
+        <span class="sales-dash__kpi-value">
+          {{ visitsByDateData() ? selectedDateVisits().length : (selectedVisitDate() === todayIso ? d.todaysVisits.length : 0) }}
+        </span>
+        <span class="sales-dash__kpi-sub">
+          @if (visitsDateLoading()) {
+            Loading visits...
+          } @else if (visitsDateError()) {
+            {{ visitsDateError() }}
+          } @else if (visitsByDateData(); as vd) {
+            @if (vd.totalCount > 0) {
+              {{ vd.scheduledCount }} Scheduled · {{ vd.completedCount }} Completed · Click for buyers &rarr;
+            } @else {
+              0 visits · Click card for details &rarr;
+            }
+          } @else {
+            Click card to view buyer details &rarr;
+          }
+        </span>
+      </div>
+
+      <button type="button" class="sales-dash__kpi sales-dash__kpi--click" (click)="go('/deals')">
+        <span class="sales-dash__kpi-label">Booked Deals &amp; Commission</span>
+        <span class="sales-dash__kpi-value">{{ formatInr(d.kpis.bookedDealValue) }}</span>
+        <span class="sales-dash__kpi-sub">{{ d.kpis.bookedDealsCount }} deals · Comm: {{ formatInr(d.kpis.totalCommission) }}</span>
+      </button>
+    </section>
+
+    <div class="dash-grid">
+      <section class="card dash-card">
+        <header class="dash-card__head">
+          <h2>Lead Source Breakdown</h2>
+          <span class="leads__tag leads__tag--accent">{{ totalSourceCount() }} Total</span>
+        </header>
+        <div class="source-list">
+          @for (s of d.leadSourceBreakdown; track s.source) {
+            <div class="source-row">
+              <div class="source-row__meta">
+                <span>{{ s.source }}</span>
+                <strong>{{ s.count }} ({{ sourcePercent(s.count) }}%)</strong>
+              </div>
+              <div class="source-bar">
+                <div class="source-bar__fill" [style.width.%]="sourcePercent(s.count)"></div>
+              </div>
+            </div>
+          } @empty {
+            <p class="dash-empty">No buyer leads recorded yet.</p>
+          }
+        </div>
+      </section>
+
+      <section class="card dash-card">
+        <header class="dash-card__head">
+          <h2>Today's Scheduled Site Visits</h2>
+          <a routerLink="/site-visits" class="dash-link">View all &rarr;</a>
+        </header>
+        <div class="visit-list">
+          @for (v of d.todaysVisits; track v.id) {
+            <div class="visit-item">
+              <div>
+                <div class="visit-item__title">{{ v.leadName }} · {{ v.propertyTitle }}</div>
+                <div class="visit-item__sub">
+                  {{ v.visitCode }} · {{ v.locality }} · Advisor: {{ v.agentName }}
+                  @if (v.pickupRequired) { · <strong>Pickup Needed</strong> }
+                </div>
+              </div>
+              <div class="visit-item__right">
+                <span class="leads__tag leads__tag--accent">{{ formatTime(v.scheduledAt) }}</span>
+                <span class="leads__tag leads__tag--muted">{{ v.visitStatus }}</span>
+              </div>
+            </div>
+          } @empty {
+            <p class="dash-empty">No site visits scheduled for today.</p>
+          }
+        </div>
+      </section>
+
+      <section class="card dash-card">
+        <header class="dash-card__head">
+          <h2>Overdue Follow-ups</h2>
+          <a routerLink="/follow-ups" class="dash-link">Open tasks &rarr;</a>
+        </header>
+        <div class="visit-list">
+          @for (f of d.overdueFollowUps; track f.id) {
+            <div class="visit-item">
+              <div>
+                <div class="visit-item__title">{{ f.title }}</div>
+                <div class="visit-item__sub">
+                  {{ f.taskType }} · {{ f.assigneeName }}
+                  @if (f.leadName) { · Buyer: {{ f.leadName }} }
+                </div>
+              </div>
+              <div class="visit-item__right">
+                <span class="leads__tag leads__tag--bad">Overdue</span>
+                <span class="text-xs" style="color: var(--text-muted)">{{ formatDateTime(f.dueAt) }}</span>
+              </div>
+            </div>
+          } @empty {
+            <p class="dash-empty">All follow-ups are on track.</p>
+          }
+        </div>
+      </section>
+
+      <section class="card dash-card dash-card--wide">
+        <header class="dash-card__head">
+          <h2>Agent Performance Summary</h2>
+        </header>
+        <div class="leads__scroll">
+          <table class="leads__table">
+            <thead>
+              <tr>
+                <th>Advisor</th>
+                <th>Role</th>
+                <th>Assigned Leads</th>
+                <th>Visits Done</th>
+                <th>Booked Deals</th>
+                <th>Deal Volume</th>
+                <th>Commission</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of d.agentPerformance; track a.userId) {
+                <tr>
+                  <td><strong>{{ a.fullName }}</strong></td>
+                  <td><span class="leads__tag leads__tag--muted">{{ a.role || 'Advisor' }}</span></td>
+                  <td>{{ a.leadsCount }}</td>
+                  <td>{{ a.visitsCompleted }}</td>
+                  <td>{{ a.dealsCount }}</td>
+                  <td><strong>{{ formatInr(a.dealValue) }}</strong></td>
+                  <td>{{ formatInr(a.commission) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  }
+
+  <app-crm-modal [open]="visitsModalOpen()" [title]="visitsModalTitle()" size="lg" (dismiss)="visitsModalOpen.set(false)">
+    <div class="visit-modal-toolbar">
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="leads__btn leads__btn--ghost" style="padding: 0.35rem 0.65rem" (click)="shiftVisitDate(-1)">
+          &lsaquo; Prev Day
+        </button>
+        <input
+          type="date"
+          class="re-control"
+          style="width: auto; min-width: 150px"
+          [value]="selectedVisitDate()"
+          (change)="onVisitDateChange($event)"
+        />
+        <button
+          type="button"
+          class="leads__btn leads__btn--ghost"
+          style="padding: 0.35rem 0.65rem"
+          [disabled]="selectedVisitDate() === todayIso"
+          (click)="setVisitDate(todayIso)"
+        >
+          Today
+        </button>
+        <button type="button" class="leads__btn leads__btn--ghost" style="padding: 0.35rem 0.65rem" (click)="shiftVisitDate(1)">
+          Next Day &rsaquo;
+        </button>
+      </div>
+      <a routerLink="/site-visits" class="dash-link" (click)="visitsModalOpen.set(false)">Open Full Site Visits &rarr;</a>
+    </div>
+
+    @if (visitsDateLoading()) {
+      <div class="p-6 text-center text-sm" style="color: var(--text-muted)">Loading scheduled buyers...</div>
+    } @else if (visitsDateError()) {
+      <div class="p-6 text-center text-sm rounded border" style="border-color: var(--card-border); color: var(--text-muted)">
+        {{ visitsDateError() }}
+      </div>
+    } @else {
+      <div class="visit-modal-list">
+        @for (v of selectedDateVisits(); track v.id) {
+          <div class="visit-modal-card">
+            <div class="visit-modal-card__top">
+              <div class="flex flex-wrap items-center gap-2">
+                <strong class="text-sm">{{ formatTime(v.scheduledAt) }}</strong>
+                <span class="leads__tag leads__tag--muted">{{ v.visitCode }}</span>
+                <span class="leads__tag" [class]="visitStatusTagClass(v.visitStatus)">{{ v.visitStatus }}</span>
+                @if (v.pickupRequired) {
+                  <span class="leads__tag leads__tag--warn">Pickup Required</span>
+                }
+                @if (v.buyerInterest) {
+                  <span class="leads__tag leads__tag--accent">{{ v.buyerInterest }}</span>
+                }
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                @if (v.visitStatus !== 'Completed') {
+                  <button
+                    type="button"
+                    class="leads__btn leads__btn--solid"
+                    style="padding: 0.28rem 0.65rem; font-size: 0.75rem"
+                    [disabled]="completingVisitId() === v.id"
+                    (click)="markVisitCompleted(v)"
+                  >
+                    {{ completingVisitId() === v.id ? 'Updating...' : 'Mark Completed' }}
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="leads__btn leads__btn--ghost"
+                  style="padding: 0.28rem 0.65rem; font-size: 0.75rem"
+                  (click)="navigateFromModal(['/leads', '' + v.leadId])"
+                >
+                  View Lead
+                </button>
+              </div>
+            </div>
+
+            <div class="visit-modal-card__grid">
+              <div>
+                <span class="visit-modal-label">Buyer</span>
+                <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                  <a [routerLink]="['/leads', v.leadId]" class="leads__name-link text-sm" (click)="visitsModalOpen.set(false)">
+                    {{ v.buyerName }}
+                  </a>
+                  @if (v.leadSource) {
+                    <span class="leads__tag leads__tag--muted">{{ v.leadSource }}</span>
+                  }
+                </div>
+                <div class="text-xs mt-1" style="color: var(--text-muted)">
+                  @if (v.buyerMobile) {
+                    <a [href]="'tel:' + v.buyerMobile" class="leads__name-link" style="font-weight: 500">{{ v.buyerMobile }}</a>
+                  } @else {
+                    No phone
+                  }
+                  · {{ formatBudgetRange(v.budgetMin, v.budgetMax) }}
+                  @if (v.preferredBhk) { · {{ v.preferredBhk }} }
+                </div>
+              </div>
+
+              <div>
+                <span class="visit-modal-label">Property &amp; Advisor</span>
+                <div class="mt-0.5">
+                  <a [routerLink]="['/properties', v.propertyId]" class="leads__name-link text-sm" (click)="visitsModalOpen.set(false)">
+                    {{ v.propertyTitle }}
+                  </a>
+                </div>
+                <div class="text-xs mt-1" style="color: var(--text-muted)">
+                  {{ v.propertyCode }} · {{ v.propertyLocality || 'Locality N/A' }} · Advisor: <strong>{{ v.advisorName }}</strong>
+                </div>
+              </div>
+            </div>
+
+            @if (v.feedbackNotes) {
+              <div class="text-xs mt-2 pt-2 border-t" style="border-color: var(--card-border); color: var(--text-muted)">
+                Note: {{ v.feedbackNotes }}
+              </div>
+            }
+          </div>
+        } @empty {
+          <div class="p-8 text-center rounded border" style="border-color: var(--card-border)">
+            <p class="text-sm mb-3" style="color: var(--text-muted)">No site visits scheduled for this date.</p>
+            <button type="button" class="leads__btn leads__btn--solid" (click)="scheduleVisitFromModal()">
+              + Schedule Site Visit
+            </button>
+          </div>
+        }
+      </div>
+    }
+  </app-crm-modal>
+</div>

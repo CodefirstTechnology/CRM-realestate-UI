@@ -1,0 +1,14 @@
+{
+  "/hubs/**": {
+    "target": "https://localhost:8182",
+    "secure": false,
+    "ws": true,
+    "changeOrigin": true
+  },
+  "/api/**": {
+    "target": "https://localhost:8182",
+    "secure": false,
+    "ws": true,
+    "changeOrigin": true
+  }
+}

@@ -1,0 +1,13 @@
+<app-crm-route-loading />
+<div class="shell" [class.shell--sidebar-collapsed]="sidebarCollapse.collapsed()">
+  <app-crm-sidebar class="shell__sidebar" />
+  <div class="shell__main">
+    <app-crm-navbar class="shell__nav" />
+    <main class="shell__content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+@if (overlaysComponent(); as overlay) {
+  <ng-container *ngComponentOutlet="overlay" />
+}
