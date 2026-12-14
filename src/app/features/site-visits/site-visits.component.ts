@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CreateFlowService } from '../../core/create-flow/create-flow.service';
 import { CrmModalComponent } from '../../core/modal/crm-modal.component';
+import { PermissionService } from '../../core/services/permission.service';
 import {
   type LeadItem,
   type PropertyItem,
@@ -25,7 +26,9 @@ import { ToastService } from '../../core/toast/toast.service';
           <p class="re-sub">Coordinate property tours, pickup requests, buyer interest, and post-visit follow-ups.</p>
         </div>
         <div class="re-actions">
-          <button type="button" class="leads__btn leads__btn--solid" (click)="openSchedule()">+ Schedule Visit</button>
+          @if (perms.has('site_visits.create')) {
+            <button type="button" class="leads__btn leads__btn--solid" (click)="openSchedule()">+ Schedule Visit</button>
+          }
         </div>
       </header>
 
@@ -81,7 +84,7 @@ import { ToastService } from '../../core/toast/toast.service';
                 <th>Property</th>
                 <th>Advisor</th>
                 <th>Status</th>
-                <th>Action</th>
+                <th style="width: 1%; white-space: nowrap">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -120,14 +123,39 @@ import { ToastService } from '../../core/toast/toast.service';
                       </div>
                     }
                   </td>
-                  <td>
-                    <div class="flex gap-2">
-                      @if (v.visitStatus !== 'Completed') {
-                        <button type="button" class="leads__btn leads__btn--solid" style="padding: 0.25rem 0.6rem" (click)="openComplete(v)">
-                          Complete / Feedback
+                  <td style="white-space: nowrap">
+                    <div class="inline-flex items-center gap-1.5">
+                      @if (perms.has('site_visits.edit') && v.visitStatus !== 'Completed') {
+                        <button
+                          type="button"
+                          class="leads__btn leads__btn--solid"
+                          style="padding: 0.28rem 0.6rem; font-size: 0.75rem; line-height: 1.2"
+                          title="Complete visit &amp; log feedback"
+                          (click)="openComplete(v)"
+                        >
+                          Complete
                         </button>
                       }
-                      <button type="button" class="leads__btn leads__btn--danger" style="padding: 0.25rem 0.5rem" (click)="remove(v)">Delete</button>
+                      @if (perms.has('site_visits.edit')) {
+                        <button
+                          type="button"
+                          class="leads__btn leads__btn--ghost"
+                          style="padding: 0.28rem 0.6rem; font-size: 0.75rem; line-height: 1.2"
+                          (click)="openEdit(v)"
+                        >
+                          Edit
+                        </button>
+                      }
+                      @if (perms.has('site_visits.delete')) {
+                        <button
+                          type="button"
+                          class="leads__btn leads__btn--danger"
+                          style="padding: 0.28rem 0.6rem; font-size: 0.75rem; line-height: 1.2"
+                          (click)="confirmDelete(v)"
+                        >
+                          Delete
+                        </button>
+                      }
                     </div>
                   </td>
                 </tr>
@@ -139,17 +167,28 @@ import { ToastService } from '../../core/toast/toast.service';
         </div>
       </section>
 
-      <app-crm-modal [open]="scheduleOpen()" title="Schedule Site Visit" size="md" (dismiss)="scheduleOpen.set(false)">
+      <app-crm-modal
+        [open]="scheduleOpen()"
+        [title]="editingVisit() ? 'Edit Site Visit · ' + editingVisit()!.visitCode : 'Schedule Site Visit'"
+        size="md"
+        (dismiss)="closeScheduleModal()"
+      >
         <form class="re-form-grid" (ngSubmit)="saveSchedule()">
           <label class="re-field re-field--full">
             <span class="re-label">Buyer Lead *</span>
             <select class="re-control" [(ngModel)]="scheduleForm.leadId" name="leadId" required>
+              @if (editingVisit() && !hasLeadOption(scheduleForm.leadId)) {
+                <option [ngValue]="editingVisit()!.leadId">{{ editingVisit()!.leadName }} ({{ editingVisit()!.leadMobile || 'No phone' }})</option>
+              }
               @for (l of leads(); track l.id) { <option [ngValue]="l.id">{{ l.leadCode }} · {{ l.fullName }} ({{ l.mobile }})</option> }
             </select>
           </label>
           <label class="re-field re-field--full">
             <span class="re-label">Property *</span>
             <select class="re-control" [(ngModel)]="scheduleForm.propertyId" name="propertyId" required>
+              @if (editingVisit() && !hasPropertyOption(scheduleForm.propertyId)) {
+                <option [ngValue]="editingVisit()!.propertyId">{{ editingVisit()!.propertyCode }} · {{ editingVisit()!.propertyTitle }} ({{ editingVisit()!.locality }})</option>
+              }
               @for (p of properties(); track p.id) { <option [ngValue]="p.id">{{ p.propertyCode }} · {{ p.title }} ({{ p.locality }})</option> }
             </select>
           </label>
@@ -161,16 +200,50 @@ import { ToastService } from '../../core/toast/toast.service';
             <span class="re-label">Advisor</span>
             <select class="re-control" [(ngModel)]="scheduleForm.agentId" name="agentId">
               <option [ngValue]="null">Unassigned</option>
+              @if (editingVisit() && scheduleForm.agentId && !hasUserOption(scheduleForm.agentId)) {
+                <option [ngValue]="scheduleForm.agentId">{{ editingVisit()!.agentName }}</option>
+              }
               @for (u of users(); track u.id) { <option [ngValue]="u.id">{{ u.fullName }}</option> }
             </select>
           </label>
+          @if (editingVisit()) {
+            <label class="re-field">
+              <span class="re-label">Visit Status</span>
+              <select class="re-control" [(ngModel)]="scheduleForm.visitStatus" name="visitStatus">
+                <option value="Scheduled">Scheduled</option>
+                <option value="Rescheduled">Rescheduled</option>
+                <option value="Completed">Completed</option>
+                <option value="NoShow">No Show</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+            </label>
+            <label class="re-field">
+              <span class="re-label">Buyer Interest</span>
+              <select class="re-control" [(ngModel)]="scheduleForm.buyerInterest" name="buyerInterest">
+                <option value="">Not Rated</option>
+                <option value="Hot">Hot (Ready for Token)</option>
+                <option value="Warm">Warm (Considering)</option>
+                <option value="Cold">Cold (Not Matched)</option>
+              </select>
+            </label>
+            <label class="re-field re-field--full">
+              <span class="re-label">Next Follow-up Date &amp; Time (Optional)</span>
+              <input type="datetime-local" class="re-control" [(ngModel)]="scheduleForm.nextFollowupAt" name="nextFollowupAt" />
+            </label>
+            <label class="re-field re-field--full">
+              <span class="re-label">Feedback Notes</span>
+              <textarea class="re-control" rows="2" [(ngModel)]="scheduleForm.feedbackNotes" name="feedbackNotes" placeholder="Notes from client visit..."></textarea>
+            </label>
+          }
           <label class="re-field re-field--full flex-row items-center gap-2">
             <input type="checkbox" [(ngModel)]="scheduleForm.pickupRequired" name="pickupRequired" />
             <span class="re-label">Cab / Buyer pickup required</span>
           </label>
           <div class="re-field re-field--full flex justify-end gap-2 pt-2">
-            <button type="button" class="leads__btn leads__btn--ghost" (click)="scheduleOpen.set(false)">Cancel</button>
-            <button type="submit" class="leads__btn leads__btn--solid">Schedule Visit</button>
+            <button type="button" class="leads__btn leads__btn--ghost" (click)="closeScheduleModal()" [disabled]="saving()">Cancel</button>
+            <button type="submit" class="leads__btn leads__btn--solid" [disabled]="saving()">
+              {{ saving() ? 'Saving...' : (editingVisit() ? 'Save Changes' : 'Schedule Visit') }}
+            </button>
           </div>
         </form>
       </app-crm-modal>
@@ -208,6 +281,27 @@ import { ToastService } from '../../core/toast/toast.service';
           </div>
         </form>
       </app-crm-modal>
+
+      <app-crm-modal [open]="!!deleteTarget()" title="Delete Site Visit" size="sm" (dismiss)="cancelDelete()">
+        @if (deleteTarget(); as target) {
+          <div class="grid gap-4">
+            <p class="text-sm" style="color: var(--text-primary)">
+              Are you sure you want to delete site visit <strong>{{ target.visitCode }}</strong>?
+            </p>
+            <div class="p-3 rounded-lg text-xs grid gap-1" style="background: var(--bg-muted, rgba(148, 163, 184, 0.12)); color: var(--text-muted)">
+              <div><strong>Buyer:</strong> {{ target.leadName }}@if (target.leadMobile) { · {{ target.leadMobile }} }</div>
+              <div><strong>Property:</strong> {{ target.propertyTitle }}</div>
+              <div><strong>Scheduled:</strong> {{ formatDate(target.scheduledAt) }}</div>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button type="button" class="leads__btn leads__btn--ghost" (click)="cancelDelete()" [disabled]="deleting()">Cancel</button>
+              <button type="button" class="leads__btn leads__btn--danger" (click)="executeDelete()" [disabled]="deleting()">
+                {{ deleting() ? 'Deleting...' : 'Delete Visit' }}
+              </button>
+            </div>
+          </div>
+        }
+      </app-crm-modal>
     </div>
   `,
 })
@@ -215,6 +309,7 @@ export class SiteVisitsComponent implements OnInit {
   private readonly api = inject(RealEstateApiService);
   private readonly toast = inject(ToastService);
   private readonly createFlow = inject(CreateFlowService);
+  protected readonly perms = inject(PermissionService);
 
   protected readonly todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
   protected readonly tab = signal<'today' | 'upcoming' | 'completed' | 'all'>('all');
@@ -224,16 +319,14 @@ export class SiteVisitsComponent implements OnInit {
   protected readonly properties = signal<PropertyItem[]>([]);
   protected readonly users = signal<UserListItem[]>([]);
   protected readonly scheduleOpen = signal(false);
+  protected readonly editingVisit = signal<SiteVisitItem | null>(null);
   protected readonly completeOpen = signal(false);
+  protected readonly deleteTarget = signal<SiteVisitItem | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly deleting = signal(false);
 
   protected search = '';
-  protected scheduleForm = {
-    leadId: 0,
-    propertyId: 0,
-    agentId: null as number | null,
-    scheduledAt: new Date(Date.now() + 3600_000 * 4).toISOString().slice(0, 16),
-    pickupRequired: false,
-  };
+  protected scheduleForm = this.emptyScheduleForm();
   protected completeForm = {
     visitStatus: 'Completed',
     buyerInterest: 'Warm',
@@ -281,29 +374,83 @@ export class SiteVisitsComponent implements OnInit {
   }
 
   protected openSchedule(): void {
+    this.editingVisit.set(null);
+    this.scheduleForm = this.emptyScheduleForm();
     this.scheduleForm.leadId = this.leads()[0]?.id ?? 0;
     this.scheduleForm.propertyId = this.properties()[0]?.id ?? 0;
     this.scheduleForm.agentId = this.users()[0]?.id ?? null;
     this.scheduleOpen.set(true);
   }
 
+  protected openEdit(v: SiteVisitItem): void {
+    this.editingVisit.set(v);
+    this.scheduleForm = {
+      leadId: v.leadId,
+      propertyId: v.propertyId,
+      agentId: v.agentId ?? null,
+      scheduledAt: this.toLocalDatetimeInput(v.scheduledAt),
+      pickupRequired: Boolean(v.pickupRequired),
+      visitStatus: v.visitStatus || 'Scheduled',
+      buyerInterest: v.buyerInterest || '',
+      feedbackNotes: v.feedbackNotes || '',
+      nextFollowupAt: v.nextFollowupAt ? this.toLocalDatetimeInput(v.nextFollowupAt) : '',
+    };
+    this.scheduleOpen.set(true);
+  }
+
+  protected closeScheduleModal(): void {
+    this.scheduleOpen.set(false);
+    this.editingVisit.set(null);
+  }
+
   protected saveSchedule(): void {
-    this.api.scheduleSiteVisit({
-      ...this.scheduleForm,
+    if (!this.scheduleForm.leadId || !this.scheduleForm.propertyId || !this.scheduleForm.scheduledAt) {
+      this.toast.error('Lead, property, and scheduled date & time are required');
+      return;
+    }
+
+    const editing = this.editingVisit();
+    const payload = {
+      leadId: this.scheduleForm.leadId,
+      propertyId: this.scheduleForm.propertyId,
+      agentId: this.scheduleForm.agentId,
       scheduledAt: new Date(this.scheduleForm.scheduledAt).toISOString(),
-    }).subscribe({
+      pickupRequired: this.scheduleForm.pickupRequired,
+      visitStatus: editing ? this.scheduleForm.visitStatus : 'Scheduled',
+      buyerInterest: editing ? this.scheduleForm.buyerInterest : '',
+      feedbackNotes: editing ? this.scheduleForm.feedbackNotes : '',
+      nextFollowupAt: editing && this.scheduleForm.nextFollowupAt
+        ? new Date(this.scheduleForm.nextFollowupAt).toISOString()
+        : null,
+    };
+
+    this.saving.set(true);
+    const req$ = editing
+      ? this.api.updateSiteVisit(editing.id, payload)
+      : this.api.scheduleSiteVisit(payload);
+
+    req$.subscribe({
       next: () => {
-        this.toast.success('Site visit scheduled');
-        this.scheduleOpen.set(false);
+        this.saving.set(false);
+        this.toast.success(editing ? 'Site visit updated' : 'Site visit scheduled');
+        this.closeScheduleModal();
         this.load();
       },
-      error: () => this.toast.error('Failed to schedule visit'),
+      error: () => {
+        this.saving.set(false);
+        this.toast.error(editing ? 'Failed to update site visit' : 'Failed to schedule visit');
+      },
     });
   }
 
   protected openComplete(v: SiteVisitItem): void {
     this.activeVisitId = v.id;
-    this.completeForm = { visitStatus: 'Completed', buyerInterest: v.buyerInterest || 'Warm', feedbackNotes: v.feedbackNotes || '', nextFollowupAt: '' };
+    this.completeForm = {
+      visitStatus: 'Completed',
+      buyerInterest: v.buyerInterest || 'Warm',
+      feedbackNotes: v.feedbackNotes || '',
+      nextFollowupAt: v.nextFollowupAt ? this.toLocalDatetimeInput(v.nextFollowupAt) : '',
+    };
     this.completeOpen.set(true);
   }
 
@@ -319,17 +466,48 @@ export class SiteVisitsComponent implements OnInit {
         this.completeOpen.set(false);
         this.load();
       },
+      error: () => this.toast.error('Failed to log site visit feedback'),
     });
   }
 
-  protected remove(v: SiteVisitItem): void {
-    if (!confirm(`Delete site visit ${v.visitCode}?`)) return;
-    this.api.deleteSiteVisit(v.id).subscribe({
+  protected confirmDelete(v: SiteVisitItem): void {
+    this.deleteTarget.set(v);
+  }
+
+  protected cancelDelete(): void {
+    if (this.deleting()) return;
+    this.deleteTarget.set(null);
+  }
+
+  protected executeDelete(): void {
+    const target = this.deleteTarget();
+    if (!target || this.deleting()) return;
+
+    this.deleting.set(true);
+    this.api.deleteSiteVisit(target.id).subscribe({
       next: () => {
-        this.toast.success('Site visit removed');
+        this.deleting.set(false);
+        this.deleteTarget.set(null);
+        this.toast.success('Site visit deleted');
         this.load();
       },
+      error: () => {
+        this.deleting.set(false);
+        this.toast.error('Failed to delete site visit');
+      },
     });
+  }
+
+  protected hasLeadOption(leadId: number): boolean {
+    return this.leads().some((l) => l.id === leadId);
+  }
+
+  protected hasPropertyOption(propertyId: number): boolean {
+    return this.properties().some((p) => p.id === propertyId);
+  }
+
+  protected hasUserOption(userId: number): boolean {
+    return this.users().some((u) => u.id === userId);
   }
 
   protected formatDate(iso: string): string {
@@ -345,5 +523,26 @@ export class SiteVisitsComponent implements OnInit {
     if (status === 'Scheduled' || status === 'Rescheduled') return 'leads__tag--accent';
     if (status === 'NoShow' || status === 'Cancelled') return 'leads__tag--bad';
     return 'leads__tag--muted';
+  }
+
+  private toLocalDatetimeInput(isoOrDate: string | Date): string {
+    const d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  private emptyScheduleForm() {
+    return {
+      leadId: 0,
+      propertyId: 0,
+      agentId: null as number | null,
+      scheduledAt: this.toLocalDatetimeInput(new Date(Date.now() + 3600_000 * 4)),
+      pickupRequired: false,
+      visitStatus: 'Scheduled',
+      buyerInterest: '',
+      feedbackNotes: '',
+      nextFollowupAt: '',
+    };
   }
 }

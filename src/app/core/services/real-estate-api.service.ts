@@ -357,6 +357,9 @@ export class RealEstateApiService {
   scheduleSiteVisit(body: Record<string, unknown>): Observable<Record<string, unknown>> {
     return this.http.post<Record<string, unknown>>(`${this.base}/site-visits`, body);
   }
+  updateSiteVisit(id: number, body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.put<Record<string, unknown>>(`${this.base}/site-visits/${id}`, body);
+  }
   completeSiteVisit(id: number, body: Record<string, unknown>): Observable<unknown> {
     return this.http.post(`${this.base}/site-visits/${id}/complete`, body);
   }
