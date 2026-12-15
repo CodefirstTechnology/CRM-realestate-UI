@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { CreateFlowService } from '../../core/create-flow/create-flow.service';
 import { CrmModalComponent } from '../../core/modal/crm-modal.component';
 import { PermissionService } from '../../core/services/permission.service';
@@ -14,6 +14,13 @@ import {
 } from '../../core/services/real-estate-api.service';
 import { ToastService } from '../../core/toast/toast.service';
 import { formatIndianCurrency } from '../../shared/utils/format-inr.util';
+import {
+  classifyDealTransition,
+  DEAL_LOST_REASONS,
+  getNextSequentialStage,
+  getStageOptionState,
+  parseDealStageError,
+} from './deal-stage-validation.util';
 import { DEAL_PIPELINE_STAGES } from './token-receipt-pdf.config';
 
 @Component({
@@ -64,16 +71,58 @@ import { DEAL_PIPELINE_STAGES } from './token-receipt-pdf.config';
                     <article class="deal-pipeline__card">
                       <a class="deal-pipeline__card-title" [routerLink]="['/deals', d.id]">{{ d.dealNumber }} · {{ d.title }}</a>
                       <p class="deal-pipeline__card-org">{{ d.propertyTitle || 'Property' }} · {{ d.buyerName }}</p>
+
+                      <div class="deal-pipeline__readiness">
+                        <div class="deal-pipeline__readiness-row">
+                          <span
+                            class="leads__tag"
+                            [class]="(d.verifiedDocsCount ?? 0) >= (d.totalDocsCount || 6) ? 'leads__tag--ok' : 'leads__tag--muted'"
+                          >
+                            Docs: {{ d.verifiedDocsCount ?? 0 }}/{{ d.totalDocsCount || 6 }}
+                          </span>
+                          <span>
+                            Paid: <strong>{{ formatInr(d.totalAmountPaid ?? 0) }}</strong> / {{ formatInr(d.agreedPrice) }}
+                          </span>
+                        </div>
+                        <div class="deal-pipeline__progress" [title]="'Payment progress: ' + paidPercent(d) + '%'">
+                          <div
+                            class="deal-pipeline__progress-fill"
+                            [class.deal-pipeline__progress-fill--done]="paidPercent(d) >= 100"
+                            [style.width.%]="paidPercent(d)"
+                          ></div>
+                        </div>
+                      </div>
+
                       <dl class="deal-pipeline__meta">
                         <div class="deal-pipeline__meta-row"><dt>Agreed</dt><dd><strong>{{ formatInr(d.agreedPrice) }}</strong></dd></div>
                         <div class="deal-pipeline__meta-row"><dt>Token</dt><dd>{{ formatInr(d.tokenAmount) }}</dd></div>
                         <div class="deal-pipeline__meta-row"><dt>Comm.</dt><dd>{{ formatInr(d.commissionAmount) }} ({{ d.commissionStatus }})</dd></div>
                         <div class="deal-pipeline__meta-row"><dt>Advisor</dt><dd>{{ d.dealOwnerName }}</dd></div>
                       </dl>
+
                       <label class="deal-pipeline__stage-label">
-                        <span class="deal-pipeline__stage-caption">Move Stage</span>
-                        <select class="deal-pipeline__stage-select" [ngModel]="d.status" (ngModelChange)="changeStage(d, $event)">
-                          @for (opt of stages; track opt) { <option [value]="opt">{{ opt }}</option> }
+                        <span class="deal-pipeline__stage-caption">
+                          Move Stage
+                          @if (nextStageHint(d); as hint) {
+                            · <span [title]="hint">{{ hint }}</span>
+                          }
+                        </span>
+                        <select
+                          class="deal-pipeline__stage-select"
+                          [value]="d.status"
+                          (change)="onStageSelectChange(d, $event)"
+                        >
+                          @for (opt of stages; track opt) {
+                            @let optState = optionState(d, opt);
+                            <option
+                              [value]="opt"
+                              [selected]="opt === d.status"
+                              [disabled]="optState.disabled"
+                              [title]="optState.title"
+                            >
+                              {{ opt }}{{ optState.disabled ? ' (Locked)' : '' }}
+                            </option>
+                          }
                         </select>
                       </label>
                     </article>
@@ -95,7 +144,7 @@ import { DEAL_PIPELINE_STAGES } from './token-receipt-pdf.config';
                   <th>Title / Buyer</th>
                   <th>Property</th>
                   <th>Agreed Price</th>
-                  <th>Token Paid</th>
+                  <th>Readiness</th>
                   <th>Commission</th>
                   <th>Stage</th>
                   <th>Advisor</th>
@@ -111,11 +160,37 @@ import { DEAL_PIPELINE_STAGES } from './token-receipt-pdf.config';
                     </td>
                     <td>{{ d.propertyTitle || '—' }} <span class="text-xs" style="color: var(--text-muted)">({{ d.locality }})</span></td>
                     <td><strong>{{ formatInr(d.agreedPrice) }}</strong></td>
-                    <td>{{ formatInr(d.tokenAmount) }}</td>
+                    <td>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span
+                          class="leads__tag"
+                          [class]="(d.verifiedDocsCount ?? 0) >= (d.totalDocsCount || 6) ? 'leads__tag--ok' : 'leads__tag--muted'"
+                        >
+                          Docs: {{ d.verifiedDocsCount ?? 0 }}/{{ d.totalDocsCount || 6 }}
+                        </span>
+                        <span class="text-xs" style="color: var(--text-muted)">
+                          Paid: {{ formatInr(d.totalAmountPaid ?? 0) }} ({{ paidPercent(d) }}%)
+                        </span>
+                      </div>
+                    </td>
                     <td>{{ formatInr(d.commissionAmount) }} <span class="leads__tag leads__tag--muted">{{ d.commissionStatus }}</span></td>
                     <td>
-                      <select class="leads__status-select" [ngModel]="d.status" (ngModelChange)="changeStage(d, $event)">
-                        @for (opt of stages; track opt) { <option [value]="opt">{{ opt }}</option> }
+                      <select
+                        class="leads__status-select"
+                        [value]="d.status"
+                        (change)="onStageSelectChange(d, $event)"
+                      >
+                        @for (opt of stages; track opt) {
+                          @let optState = optionState(d, opt);
+                          <option
+                            [value]="opt"
+                            [selected]="opt === d.status"
+                            [disabled]="optState.disabled"
+                            [title]="optState.title"
+                          >
+                            {{ opt }}{{ optState.disabled ? ' (Locked)' : '' }}
+                          </option>
+                        }
                       </select>
                     </td>
                     <td>{{ d.dealOwnerName }}</td>
@@ -137,7 +212,7 @@ import { DEAL_PIPELINE_STAGES } from './token-receipt-pdf.config';
             <span class="re-label">Property *</span>
             <select class="re-control" [(ngModel)]="form.propertyId" name="propertyId" (ngModelChange)="onPropertyPick($event)">
               <option [ngValue]="null">Select Property</option>
-              @for (p of properties(); track p.id) { <option [ngValue]="p.id">{{ p.propertyCode }} · {{ p.title }}</option> }
+              @for (p of properties(); track p.id) { <option [ngValue]="p.id">{{ p.propertyCode }} · {{ p.title }} ({{ p.status }})</option> }
             </select>
           </label>
           <label class="re-field">
@@ -188,6 +263,114 @@ import { DEAL_PIPELINE_STAGES } from './token-receipt-pdf.config';
           </div>
         </form>
       </app-crm-modal>
+
+      <!-- Lost Deal Reason Modal -->
+      <app-crm-modal
+        [open]="lostModalOpen()"
+        title="Mark Booking as Lost"
+        size="sm"
+        (dismiss)="closeLostModal()"
+      >
+        @if (pendingTransition(); as pt) {
+          <form class="grid gap-3" (ngSubmit)="submitLostModal()">
+            <p class="text-sm" style="color: var(--text-muted)">
+              Moving <strong>{{ pt.deal.dealNumber }}</strong> ({{ pt.deal.status }} &rarr; Lost). Select a structured reason and add optional audit notes.
+            </p>
+            <label class="re-field">
+              <span class="re-label">Lost Reason *</span>
+              <select class="re-control" [(ngModel)]="lostReasonChoice" name="lostReasonChoice" required>
+                @for (r of lostReasons; track r) {
+                  <option [value]="r">{{ r }}</option>
+                }
+              </select>
+            </label>
+            <label class="re-field">
+              <span class="re-label">Detailed Notes (Audit Comment)</span>
+              <textarea
+                class="re-control"
+                rows="3"
+                [(ngModel)]="transitionComment"
+                name="lostComment"
+                placeholder="Explain buyer objection, loan rejection reason, etc."
+              ></textarea>
+            </label>
+            <div class="flex flex-wrap justify-end gap-2 pt-2">
+              <button type="button" class="leads__btn leads__btn--ghost" (click)="closeLostModal()" [disabled]="transitionSubmitting()">Cancel</button>
+              <button type="submit" class="leads__btn leads__btn--danger" [disabled]="transitionSubmitting()">
+                {{ transitionSubmitting() ? 'Updating...' : 'Confirm Mark Lost' }}
+              </button>
+            </div>
+          </form>
+        }
+      </app-crm-modal>
+
+      <!-- Stage Change Reason / Reopen Comment Modal -->
+      <app-crm-modal
+        [open]="commentModalOpen()"
+        [title]="pendingTransition()?.isTerminalReopen ? 'Reopen Terminal Booking' : 'Stage Transition Reason Required'"
+        size="sm"
+        (dismiss)="closeCommentModal()"
+      >
+        @if (pendingTransition(); as pt) {
+          <form class="grid gap-3" (ngSubmit)="submitCommentModal()">
+            <p class="text-sm" style="color: var(--text-muted)">
+              Moving <strong>{{ pt.deal.dealNumber }}</strong> from <strong>{{ pt.deal.status }}</strong> to <strong>{{ pt.targetStage }}</strong>.
+              @if (pt.isTerminalReopen) {
+                Reopening a terminal deal requires manager override and an audit comment.
+              } @else {
+                Moving backward or skipping intermediate pipeline stages requires a reason for the audit log.
+              }
+            </p>
+            <label class="re-field">
+              <span class="re-label">Reason / Audit Comment *</span>
+              <textarea
+                class="re-control"
+                rows="3"
+                [(ngModel)]="transitionComment"
+                name="transitionComment"
+                required
+                placeholder="Provide clear context for this stage change..."
+              ></textarea>
+            </label>
+            <div class="flex flex-wrap justify-end gap-2 pt-2">
+              <button type="button" class="leads__btn leads__btn--ghost" (click)="closeCommentModal()" [disabled]="transitionSubmitting()">Cancel</button>
+              <button type="submit" class="leads__btn leads__btn--solid" [disabled]="transitionSubmitting() || !transitionComment.trim()">
+                {{ transitionSubmitting() ? 'Updating...' : 'Confirm Stage Change' }}
+              </button>
+            </div>
+          </form>
+        }
+      </app-crm-modal>
+
+      <!-- Actionable Stage Gate Blocker Modal -->
+      <app-crm-modal
+        [open]="gateBlockerOpen()"
+        title="Stage Transition Blocked"
+        size="md"
+        (dismiss)="gateBlockerOpen.set(false)"
+      >
+        @if (gateBlocker(); as gb) {
+          <div class="grid gap-3">
+            <p class="text-sm" style="color: var(--text-primary)">
+              <strong>{{ gb.dealNumber }}</strong> cannot move to <strong>{{ gb.targetStage }}</strong> until these checklist items are completed:
+            </p>
+            <ul class="grid gap-2 m-0 p-0 list-none">
+              @for (req of gb.missingRequirements; track req) {
+                <li class="p-2.5 rounded border text-sm flex items-start gap-2" style="border-color: color-mix(in srgb, #ef4444 35%, var(--card-border)); background: color-mix(in srgb, #ef4444 6%, var(--surface))">
+                  <span style="color: #dc2626; font-weight: 700">!</span>
+                  <span>{{ req }}</span>
+                </li>
+              }
+            </ul>
+            <div class="flex flex-wrap justify-end gap-2 pt-2">
+              <button type="button" class="leads__btn leads__btn--ghost" (click)="gateBlockerOpen.set(false)">Close</button>
+              <button type="button" class="leads__btn leads__btn--solid" (click)="goToBlockedDealChecklist(gb.dealId)">
+                Go to Deal Checklist &rarr;
+              </button>
+            </div>
+          </div>
+        }
+      </app-crm-modal>
     </div>
   `,
 })
@@ -195,9 +378,11 @@ export class DealsComponent implements OnInit {
   private readonly api = inject(RealEstateApiService);
   private readonly toast = inject(ToastService);
   private readonly createFlow = inject(CreateFlowService);
+  private readonly router = inject(Router);
   protected readonly perms = inject(PermissionService);
 
   protected readonly stages = DEAL_PIPELINE_STAGES;
+  protected readonly lostReasons = DEAL_LOST_REASONS;
   protected readonly viewMode = signal<'board' | 'table'>('board');
   protected readonly deals = signal<DealItem[]>([]);
   protected readonly properties = signal<PropertyItem[]>([]);
@@ -205,6 +390,25 @@ export class DealsComponent implements OnInit {
   protected readonly contacts = signal<ContactItem[]>([]);
   protected readonly users = signal<UserListItem[]>([]);
   protected readonly modalOpen = signal(false);
+
+  protected readonly lostModalOpen = signal(false);
+  protected readonly commentModalOpen = signal(false);
+  protected readonly gateBlockerOpen = signal(false);
+  protected readonly transitionSubmitting = signal(false);
+  protected readonly pendingTransition = signal<{
+    deal: DealItem;
+    targetStage: string;
+    isTerminalReopen: boolean;
+  } | null>(null);
+  protected readonly gateBlocker = signal<{
+    dealId: number;
+    dealNumber: string;
+    targetStage: string;
+    missingRequirements: string[];
+  } | null>(null);
+
+  protected lostReasonChoice: string = DEAL_LOST_REASONS[0];
+  protected transitionComment = '';
 
   protected search = '';
   protected statusFilter = '';
@@ -221,6 +425,10 @@ export class DealsComponent implements OnInit {
     commissionPercent: 2.0,
     status: 'Token Paid',
   };
+
+  protected readonly canReopen = computed(() =>
+    this.perms.has('deals.reopen') || this.perms.canViewAllRecords(),
+  );
 
   protected readonly dealsByStage = computed(() => {
     const map = new Map<string, DealItem[]>();
@@ -254,13 +462,14 @@ export class DealsComponent implements OnInit {
   }
 
   protected openCreate(): void {
+    const availableProp = this.properties().find((p) => p.status === 'Available') ?? this.properties()[0];
     this.form = {
       title: '',
-      propertyId: this.properties()[0]?.id ?? null,
+      propertyId: availableProp?.id ?? null,
       leadId: this.leads()[0]?.id ?? null,
       buyerContactId: null,
       dealOwnerId: this.users()[0]?.id ?? null,
-      agreedPrice: this.properties()[0]?.askingPrice ?? 0,
+      agreedPrice: availableProp?.askingPrice ?? 0,
       tokenAmount: 500000,
       tokenPaymentMode: 'RTGS',
       commissionPercent: 2.0,
@@ -282,26 +491,137 @@ export class DealsComponent implements OnInit {
         this.modalOpen.set(false);
         this.load();
       },
-      error: () => this.toast.error('Failed to create booking'),
+      error: (err) => {
+        const parsed = parseDealStageError(err);
+        this.toast.error(parsed.message || 'Failed to create booking');
+      },
     });
   }
 
-  protected changeStage(d: DealItem, nextStage: string): void {
-    let lostReason: string | undefined;
-    if (nextStage === 'Lost') {
-      const reason = prompt('Enter reason for Lost deal:');
-      if (!reason || !reason.trim()) {
-        this.load();
-        return;
-      }
-      lostReason = reason.trim();
+  protected optionState(d: DealItem, opt: (typeof DEAL_PIPELINE_STAGES)[number]): { disabled: boolean; title: string } {
+    return getStageOptionState(d, opt, this.canReopen());
+  }
+
+  protected paidPercent(d: DealItem): number {
+    if (!d.agreedPrice || d.agreedPrice <= 0) return 0;
+    return Math.min(100, Math.round(((d.totalAmountPaid ?? 0) / d.agreedPrice) * 100));
+  }
+
+  protected nextStageHint(d: DealItem): string {
+    const next = getNextSequentialStage(d.status);
+    if (!next) return '';
+    const state = this.optionState(d, next as (typeof DEAL_PIPELINE_STAGES)[number]);
+    return state.disabled ? `Next (${next}): Locked` : `Ready for ${next}`;
+  }
+
+  protected onStageSelectChange(d: DealItem, event: Event): void {
+    const selectEl = event.target as HTMLSelectElement | null;
+    const nextStage = selectEl?.value ?? d.status;
+    // Revert visual select immediately until backend/modal confirms
+    if (selectEl) selectEl.value = d.status;
+
+    const classification = classifyDealTransition(d.status, nextStage, this.canReopen());
+    if (classification.isNoOp) return;
+    if (!classification.allowed) {
+      this.toast.error(classification.disabledReason ?? 'Stage transition not allowed');
+      return;
     }
-    this.api.updateDealStage(d.id, nextStage, lostReason).subscribe({
+
+    if (classification.requiresLostReason) {
+      this.pendingTransition.set({
+        deal: d,
+        targetStage: nextStage,
+        isTerminalReopen: classification.isTerminalReopen,
+      });
+      this.lostReasonChoice = DEAL_LOST_REASONS[0];
+      this.transitionComment = '';
+      this.lostModalOpen.set(true);
+      return;
+    }
+
+    if (classification.requiresComment) {
+      this.pendingTransition.set({
+        deal: d,
+        targetStage: nextStage,
+        isTerminalReopen: classification.isTerminalReopen,
+      });
+      this.transitionComment = '';
+      this.commentModalOpen.set(true);
+      return;
+    }
+
+    this.executeStageChange(d, nextStage);
+  }
+
+  protected closeLostModal(): void {
+    this.lostModalOpen.set(false);
+    this.pendingTransition.set(null);
+    this.transitionComment = '';
+  }
+
+  protected submitLostModal(): void {
+    const pt = this.pendingTransition();
+    if (!pt) return;
+    const comment = this.transitionComment.trim();
+    if (pt.isTerminalReopen && !comment) {
+      this.toast.error('Audit comment is required when changing a terminal deal.');
+      return;
+    }
+    this.executeStageChange(pt.deal, pt.targetStage, this.lostReasonChoice, comment || undefined);
+  }
+
+  protected closeCommentModal(): void {
+    this.commentModalOpen.set(false);
+    this.pendingTransition.set(null);
+    this.transitionComment = '';
+  }
+
+  protected submitCommentModal(): void {
+    const pt = this.pendingTransition();
+    const comment = this.transitionComment.trim();
+    if (!pt || !comment) {
+      this.toast.error('Please enter a reason/comment for this stage change.');
+      return;
+    }
+    this.executeStageChange(pt.deal, pt.targetStage, undefined, comment);
+  }
+
+  protected goToBlockedDealChecklist(dealId: number): void {
+    this.gateBlockerOpen.set(false);
+    void this.router.navigate(['/deals', dealId]);
+  }
+
+  private executeStageChange(d: DealItem, nextStage: string, lostReason?: string, comment?: string): void {
+    this.transitionSubmitting.set(true);
+    this.api.updateDealStage(d.id, nextStage, lostReason, comment).subscribe({
       next: () => {
+        this.transitionSubmitting.set(false);
+        this.lostModalOpen.set(false);
+        this.commentModalOpen.set(false);
+        this.pendingTransition.set(null);
+        this.transitionComment = '';
         this.toast.success(`Booking moved to ${nextStage}`);
         this.load();
       },
-      error: () => this.load(),
+      error: (err) => {
+        this.transitionSubmitting.set(false);
+        this.lostModalOpen.set(false);
+        this.commentModalOpen.set(false);
+        this.pendingTransition.set(null);
+        const parsed = parseDealStageError(err);
+        if (parsed.code === 'STAGE_GATE_FAILED' && parsed.missingRequirements.length > 0) {
+          this.gateBlocker.set({
+            dealId: d.id,
+            dealNumber: d.dealNumber,
+            targetStage: parsed.targetStage || nextStage,
+            missingRequirements: parsed.missingRequirements,
+          });
+          this.gateBlockerOpen.set(true);
+        } else {
+          this.toast.error(parsed.message);
+        }
+        this.load();
+      },
     });
   }
 

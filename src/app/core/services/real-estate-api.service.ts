@@ -176,8 +176,16 @@ export interface DealItem {
   commissionAmount: number;
   commissionStatus: string;
   status: string;
+  lostReason?: string;
   expectedCloseDate?: string | null;
   createdAt: string;
+  verifiedDocsCount?: number;
+  totalDocsCount?: number;
+  verifiedDocTypes?: string[];
+  totalAmountPaid?: number;
+  hasOverdueMilestones?: boolean;
+  hasPendingMilestones?: boolean;
+  hasDueUnpaidMilestones?: boolean;
 }
 
 export interface ContactItem {
