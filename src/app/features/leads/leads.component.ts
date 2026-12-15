@@ -58,7 +58,7 @@ import { formatIndianCurrency } from '../../shared/utils/format-inr.util';
 
       <section class="card leads__table-wrap">
         <div class="leads__scroll">
-          <table class="leads__table">
+          <table class="leads__table leads__table--sticky">
             <thead>
               <tr>
                 <th>ID</th>
@@ -205,7 +205,7 @@ import { formatIndianCurrency } from '../../shared/utils/format-inr.util';
             <span class="re-label">Notes</span>
             <textarea class="re-control" rows="2" [(ngModel)]="form.notes" name="notes"></textarea>
           </label>
-          <div class="re-field re-field--full flex justify-end gap-2 pt-2">
+          <div class="re-field re-field--full flex flex-wrap justify-end gap-2 pt-2">
             <button type="button" class="leads__btn leads__btn--ghost" (click)="modalOpen.set(false)">Cancel</button>
             <button type="submit" class="leads__btn leads__btn--solid">Save Lead</button>
           </div>

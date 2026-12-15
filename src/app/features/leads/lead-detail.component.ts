@@ -60,7 +60,7 @@ import { formatIndianCurrency } from '../../shared/utils/format-inr.util';
             </section>
 
             <section class="card p-4">
-              <div class="flex items-center justify-between mb-3 gap-2">
+              <div class="flex flex-wrap items-center justify-between mb-3 gap-2">
                 <h2 class="text-sm font-bold">Buyer Qualification &amp; Ad Attribution</h2>
                 <button type="button" class="leads__btn leads__btn--ghost" style="padding: 0.25rem 0.65rem; font-size: 0.75rem" (click)="editingQual.set(!editingQual())">
                   {{ editingQual() ? 'Cancel' : 'Edit Qualification' }}
@@ -133,7 +133,7 @@ import { formatIndianCurrency } from '../../shared/utils/format-inr.util';
                 </div>
               }
 
-              <div class="mt-3 pt-3 border-t grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs" style="border-color: var(--card-border)">
+              <div class="mt-3 pt-3 border-t grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs" style="border-color: var(--card-border)">
                 <div>
                   <span class="block" style="color: var(--text-muted)">Platform</span>
                   <span class="leads__tag leads__tag--muted mt-1 inline-block">{{ formatPlatform(l['platform']) }}</span>
@@ -203,9 +203,9 @@ import { formatIndianCurrency } from '../../shared/utils/format-inr.util';
 
             <section class="card p-4">
               <h2 class="text-sm font-bold mb-3">Activity Timeline</h2>
-              <div class="flex gap-2 mb-3">
+              <div class="flex flex-col sm:flex-row gap-2 mb-3">
                 <input class="re-control" [(ngModel)]="commentText" placeholder="Add a call log or buyer update note..." />
-                <button type="button" class="leads__btn leads__btn--solid" (click)="postComment()">Log Note</button>
+                <button type="button" class="leads__btn leads__btn--solid shrink-0" (click)="postComment()">Log Note</button>
               </div>
               <app-entity-activity-timeline [groups]="activityGroups()" />
             </section>
@@ -213,7 +213,7 @@ import { formatIndianCurrency } from '../../shared/utils/format-inr.util';
 
           <div class="flex flex-col gap-4">
             <section class="card p-4">
-              <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div>
                   <h2 class="text-sm font-bold">WhatsApp Conversation</h2>
                   <p class="text-xs" style="color: var(--text-muted)">
@@ -261,15 +261,15 @@ import { formatIndianCurrency } from '../../shared/utils/format-inr.util';
                 }
               </div>
 
-              <form class="flex gap-2" (ngSubmit)="sendWhatsAppReply()">
+              <form class="flex flex-col sm:flex-row gap-2" (ngSubmit)="sendWhatsAppReply()">
                 <input
-                  class="re-control"
+                  class="re-control min-w-0 flex-1"
                   [(ngModel)]="waReplyText"
                   name="waReplyText"
                   placeholder="Type a WhatsApp reply..."
                   [disabled]="sendingWa()"
                 />
-                <button type="submit" class="leads__btn leads__btn--solid" [disabled]="sendingWa() || !waReplyText.trim()">
+                <button type="submit" class="leads__btn leads__btn--solid shrink-0" [disabled]="sendingWa() || !waReplyText.trim()">
                   {{ sendingWa() ? 'Sending...' : 'Send' }}
                 </button>
               </form>

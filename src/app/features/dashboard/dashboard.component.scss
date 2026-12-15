@@ -12,6 +12,7 @@
 
 .dash-card {
   padding: 1.15rem 1.25rem;
+  min-width: 0;
 }
 
 .dash-card--wide {
@@ -111,6 +112,7 @@
 
 .kpi-visit-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -185,4 +187,30 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-muted);
+}
+
+@media (max-width: 639px) {
+  .dash-card {
+    padding: 1rem;
+  }
+
+  .dash-card__head {
+    flex-wrap: wrap;
+  }
+
+  .visit-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .visit-item__right {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .kpi-date-input {
+    font-size: 16px;
+    max-width: 100%;
+  }
 }

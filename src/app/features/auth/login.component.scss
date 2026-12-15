@@ -1,5 +1,5 @@
 .login {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: 1.5rem;
@@ -8,6 +8,7 @@
 
 .login__card {
   width: min(100%, 400px);
+  min-width: 0;
   padding: 2rem 1.75rem;
   border-radius: var(--radius-md, 12px);
   background: var(--surface, #fff);
@@ -35,7 +36,7 @@
 
 .login__logo-img {
   display: block;
-  max-width: 280px;
+  max-width: min(280px, 100%);
   max-height: 72px;
   width: auto;
   height: auto;
@@ -184,4 +185,28 @@
 
 .login__link:hover {
   filter: brightness(1.08);
+}
+
+@media (max-width: 639px) {
+  .login {
+    padding: 1rem;
+  }
+
+  .login__card {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .login__control {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .login__password-toggle {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .login__submit {
+    min-height: 44px;
+  }
 }

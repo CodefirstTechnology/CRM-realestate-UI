@@ -157,7 +157,7 @@
           <h2>Agent Performance Summary</h2>
         </header>
         <div class="leads__scroll">
-          <table class="leads__table">
+          <table class="leads__table leads__table--sticky">
             <thead>
               <tr>
                 <th>Advisor</th>
@@ -196,8 +196,7 @@
         </button>
         <input
           type="date"
-          class="re-control"
-          style="width: auto; min-width: 150px"
+          class="re-control w-full sm:w-auto sm:min-w-[150px]"
           [value]="selectedVisitDate()"
           (change)="onVisitDateChange($event)"
         />

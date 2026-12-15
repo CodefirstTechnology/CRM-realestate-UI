@@ -1,10 +1,23 @@
 <header class="navbar">
-  <div class="navbar__brand">
-    @if (branding.logoUrl(); as logoSrc) {
-      <img class="navbar__logo" [src]="logoSrc" [alt]="branding.brandLabel()" />
-    } @else {
-      <span class="navbar__brand-text">{{ branding.brandLabel() }}</span>
-    }
+  <div class="navbar__left">
+    <button
+      type="button"
+      class="navbar__icon-btn navbar__menu-btn"
+      (click)="toggleMobileSidebar()"
+      aria-label="Open navigation menu"
+      [attr.aria-expanded]="sidebarCollapse.mobileOpen()"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M3 6h18M3 12h18M3 18h18" />
+      </svg>
+    </button>
+    <div class="navbar__brand">
+      @if (branding.logoUrl(); as logoSrc) {
+        <img class="navbar__logo" [src]="logoSrc" [alt]="branding.brandLabel()" />
+      } @else {
+        <span class="navbar__brand-text">{{ branding.brandLabel() }}</span>
+      }
+    </div>
   </div>
   <div class="navbar__right">
     <!-- <button type="button" class="navbar__icon-btn navbar__search" aria-label="Search">

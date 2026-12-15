@@ -135,12 +135,46 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.625rem;
   padding: 0.875rem 1.125rem;
   border-top: 1px solid var(--card-border, #e2e8f0);
   background: color-mix(in srgb, var(--body-bg, #f1f5f9) 55%, var(--surface, #fff));
   flex-shrink: 0;
   border-radius: 0 0 var(--radius-md, 12px) var(--radius-md, 12px);
+}
+
+@media (max-width: 639px) {
+  .crm-modal__root {
+    padding: 0.75rem;
+  }
+
+  .crm-modal__panel,
+  .crm-modal__panel--sm,
+  .crm-modal__panel--md,
+  .crm-modal__panel--lg,
+  .crm-modal__panel--xl {
+    width: calc(100vw - 1.5rem);
+    max-height: 90dvh;
+    height: auto;
+  }
+
+  .crm-modal__head {
+    padding: 0.875rem 1rem;
+  }
+
+  .crm-modal__body {
+    padding: 0.875rem 1rem 1rem;
+  }
+
+  .crm-modal__foot {
+    padding: 0.75rem 1rem;
+  }
+
+  .crm-modal__icon {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 @keyframes crm-modal-backdrop-in {

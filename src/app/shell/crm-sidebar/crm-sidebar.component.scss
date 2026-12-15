@@ -18,8 +18,35 @@
 .sidebar__brand {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
   padding: 1.25rem 1.25rem 1rem;
+}
+
+.sidebar__brand-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.sidebar__mobile-close {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--sidebar-rail-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+
+  &:hover {
+    background: var(--sidebar-rail-hover-bg);
+    color: var(--sidebar-rail-strong);
+  }
 }
 
 .sidebar__logo {
@@ -165,72 +192,26 @@
   opacity: 0.72;
 }
 
-@media (max-width: 900px) {
-  .nav-item__label,
-  .sidebar__tag,
-  .sidebar__hint,
-  .sidebar__create-label {
+@media (max-width: 1023px) {
+  .sidebar__mobile-close {
+    display: inline-flex;
+  }
+
+  .nav-item--toggle {
     display: none;
-  }
-
-  .sidebar__create-icon {
-    display: flex;
-  }
-
-  .sidebar__create {
-    padding: 0.65rem;
-    aspect-ratio: 1;
-    border-radius: 12px;
-  }
-
-  .sidebar__create-wrap {
-    padding-inline: 0.5rem;
-    margin-bottom: 0.5rem;
-  }
-
-  .sidebar__brand {
-    justify-content: center;
-    padding-inline: 0.5rem;
-  }
-
-  .sidebar__nav {
-    padding-inline: 0.5rem;
   }
 
   .nav-item {
-    justify-content: center;
-    padding: 0.65rem;
-  }
-}
-
-@media (max-width: 600px) {
-  .sidebar {
-    flex-direction: row;
-    align-items: center;
-    min-height: auto;
-    border-right: none;
-    border-top: 1px solid var(--sidebar-rail-border);
+    min-height: 44px;
   }
 
-  .sidebar__brand {
-    display: none;
-  }
-
-  .sidebar__nav {
-    flex-direction: row;
-    flex: 1;
-    justify-content: space-around;
-    padding: 0.35rem 0.5rem;
-  }
-
-  .sidebar__footer,
-  .sidebar__footer-nav {
-    display: none;
+  .sidebar__create {
+    min-height: 44px;
   }
 }
 
 :host-context(.shell--sidebar-collapsed) {
-  @media (min-width: 901px) {
+  @media (min-width: 1024px) {
     .nav-item__label,
     .sidebar__tag,
     .sidebar__hint,

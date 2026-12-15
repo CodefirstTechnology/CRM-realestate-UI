@@ -1,5 +1,16 @@
 <app-crm-route-loading />
-<div class="shell" [class.shell--sidebar-collapsed]="sidebarCollapse.collapsed()">
+<div
+  class="shell"
+  [class.shell--sidebar-collapsed]="sidebarCollapse.collapsed()"
+  [class.shell--mobile-open]="sidebarCollapse.mobileOpen()"
+>
+  <button
+    type="button"
+    class="shell__backdrop"
+    (click)="sidebarCollapse.closeMobile()"
+    aria-label="Close navigation menu"
+    [attr.tabindex]="sidebarCollapse.mobileOpen() ? 0 : -1"
+  ></button>
   <app-crm-sidebar class="shell__sidebar" />
   <div class="shell__main">
     <app-crm-navbar class="shell__nav" />

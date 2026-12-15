@@ -40,7 +40,7 @@ import { formatIndianCurrency } from '../../shared/utils/format-inr.util';
         <label class="leads__search">
           <input class="leads__input" [(ngModel)]="search" (ngModelChange)="load()" placeholder="Search title, code, project, locality..." />
         </label>
-        <input class="leads__filter-select" style="width: 8.5rem; padding-right: 0.6rem" [(ngModel)]="city" (ngModelChange)="load()" placeholder="City" />
+        <input class="leads__filter-select w-full sm:w-[8.5rem] pr-2.5" [(ngModel)]="city" (ngModelChange)="load()" placeholder="City" />
         <select class="leads__filter-select" [(ngModel)]="propertyType" (ngModelChange)="load()">
           <option value="">All Types</option>
           <option value="Flat">Flat</option>
@@ -60,7 +60,7 @@ import { formatIndianCurrency } from '../../shared/utils/format-inr.util';
           <option value="Sold">Sold</option>
           <option value="Rented">Rented</option>
         </select>
-        <input type="number" class="leads__filter-select" style="width: 7.5rem; padding-right: 0.5rem" [(ngModel)]="maxBudget" (ngModelChange)="load()" placeholder="Max ₹" />
+        <input type="number" class="leads__filter-select w-full sm:w-[7.5rem] pr-2" [(ngModel)]="maxBudget" (ngModelChange)="load()" placeholder="Max ₹" />
       </section>
 
       @if (loading()) {
@@ -68,7 +68,7 @@ import { formatIndianCurrency } from '../../shared/utils/format-inr.util';
       } @else if (viewMode() === 'list') {
         <section class="card leads__table-wrap">
           <div class="leads__scroll">
-            <table class="leads__table">
+            <table class="leads__table leads__table--sticky">
               <thead>
                 <tr>
                   <th>Code</th>
@@ -235,7 +235,7 @@ import { formatIndianCurrency } from '../../shared/utils/format-inr.util';
             <span class="re-label">Address / Notes</span>
             <textarea class="re-control" rows="2" [(ngModel)]="form.description" name="description"></textarea>
           </label>
-          <div class="re-field re-field--full flex justify-end gap-2 pt-2">
+          <div class="re-field re-field--full flex flex-wrap justify-end gap-2 pt-2">
             <button type="button" class="leads__btn leads__btn--ghost" (click)="modalOpen.set(false)">Cancel</button>
             <button type="submit" class="leads__btn leads__btn--solid">{{ editingId() ? 'Save Changes' : 'Create Property' }}</button>
           </div>

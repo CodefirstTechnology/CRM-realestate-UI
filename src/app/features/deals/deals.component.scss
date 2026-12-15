@@ -1,11 +1,21 @@
-.deal-pipeline { margin-top: 0.75rem; }
+.deal-pipeline { margin-top: 0.75rem; min-width: 0; max-width: 100%; }
 .deal-pipeline__board {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(16.5rem, 1fr);
   gap: 0.75rem;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   padding-bottom: 0.75rem;
+}
+@media (max-width: 767px) {
+  .deal-pipeline__board {
+    grid-auto-columns: minmax(min(82vw, 18rem), 1fr);
+    scroll-snap-type: x proximity;
+  }
+  .deal-pipeline__column {
+    scroll-snap-align: start;
+  }
 }
 .deal-pipeline__column {
   display: flex;

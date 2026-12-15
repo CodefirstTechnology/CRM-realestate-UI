@@ -33,7 +33,7 @@ import { ToastService } from '../../core/toast/toast.service';
       </div>
 
       @if (tab() === 'agency') {
-        <section class="card p-5">
+        <section class="card p-4 sm:p-5">
           <h2 class="text-base font-bold mb-4">Company / Agency Profile</h2>
           <form class="re-form-grid" (ngSubmit)="saveAgency()">
             <label class="re-field">
@@ -97,12 +97,12 @@ import { ToastService } from '../../core/toast/toast.service';
             <h2 class="text-sm font-bold mb-3">Team Members</h2>
             <div class="grid gap-2 mb-4">
               @for (u of users(); track u.id) {
-                <div class="p-3 rounded border flex items-center justify-between gap-2 text-sm" style="border-color: var(--card-border)">
-                  <div>
+                <div class="p-3 rounded border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm" style="border-color: var(--card-border)">
+                  <div class="min-w-0">
                     <strong>{{ u.fullName }}</strong>
-                    <div class="text-xs" style="color: var(--text-muted)">{{ u.email }} · {{ u.phone }}</div>
+                    <div class="text-xs break-all" style="color: var(--text-muted)">{{ u.email }} · {{ u.phone }}</div>
                   </div>
-                  <select class="leads__status-select" [ngModel]="u.roleId" (ngModelChange)="changeUserRole(u, $event)">
+                  <select class="leads__status-select w-full sm:w-auto" [ngModel]="u.roleId" (ngModelChange)="changeUserRole(u, $event)">
                     @for (r of roles(); track r.id) { <option [ngValue]="r.id">{{ r.name }}</option> }
                   </select>
                 </div>
@@ -156,17 +156,17 @@ import { ToastService } from '../../core/toast/toast.service';
       }
 
       @if (tab() === 'localities') {
-        <section class="card p-5">
+        <section class="card p-4 sm:p-5">
           <h2 class="text-base font-bold mb-3">Localities &amp; Micro-Markets</h2>
           <form class="flex flex-wrap gap-2 mb-4" (ngSubmit)="addLocality()">
-            <input class="re-control" style="max-width: 200px" [(ngModel)]="newLoc.name" name="lName" placeholder="Locality (e.g. Baner)" required />
-            <input class="re-control" style="max-width: 160px" [(ngModel)]="newLoc.city" name="lCity" placeholder="City" required />
-            <input class="re-control" style="max-width: 160px" [(ngModel)]="newLoc.state" name="lState" placeholder="State" />
-            <input class="re-control" style="max-width: 120px" [(ngModel)]="newLoc.pincode" name="lPin" placeholder="Pincode" />
-            <button type="submit" class="leads__btn leads__btn--solid">+ Add Locality</button>
+            <input class="re-control w-full sm:max-w-[200px]" [(ngModel)]="newLoc.name" name="lName" placeholder="Locality (e.g. Baner)" required />
+            <input class="re-control w-full sm:max-w-[160px]" [(ngModel)]="newLoc.city" name="lCity" placeholder="City" required />
+            <input class="re-control w-full sm:max-w-[160px]" [(ngModel)]="newLoc.state" name="lState" placeholder="State" />
+            <input class="re-control w-full sm:max-w-[120px]" [(ngModel)]="newLoc.pincode" name="lPin" placeholder="Pincode" />
+            <button type="submit" class="leads__btn leads__btn--solid w-full sm:w-auto">+ Add Locality</button>
           </form>
           <div class="leads__scroll">
-            <table class="leads__table">
+            <table class="leads__table leads__table--sticky">
               <thead><tr><th>Locality</th><th>City</th><th>State</th><th>Pincode</th><th>Action</th></tr></thead>
               <tbody>
                 @for (loc of localities(); track loc.id) {
@@ -188,7 +188,7 @@ import { ToastService } from '../../core/toast/toast.service';
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           @for (src of webhookSources(); track src['id']) {
             <section class="card p-4">
-              <div class="flex items-center justify-between mb-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <h2 class="text-sm font-bold">{{ src['name'] }}</h2>
                 <label class="flex items-center gap-2 text-xs cursor-pointer">
                   <input type="checkbox" [(ngModel)]="src['isEnabled']" />
@@ -198,9 +198,9 @@ import { ToastService } from '../../core/toast/toast.service';
                 </label>
               </div>
               <div class="grid gap-3 text-sm">
-                <div>
+                <div class="min-w-0">
                   <span class="re-label block">Webhook Endpoint</span>
-                  <code class="text-xs block p-2 rounded border" style="border-color: var(--card-border)">{{ src['webhookUrl'] }}</code>
+                  <code class="text-xs block p-2 rounded border break-all" style="border-color: var(--card-border)">{{ src['webhookUrl'] }}</code>
                 </div>
                 <label class="re-field">
                   <span class="re-label">Verify Token</span>

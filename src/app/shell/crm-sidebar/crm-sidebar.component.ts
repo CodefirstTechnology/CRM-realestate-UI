@@ -30,7 +30,12 @@ export class CrmSidebarComponent {
     this.sidebarCollapse.toggle();
   }
 
+  protected closeMobile(): void {
+    this.sidebarCollapse.closeMobile();
+  }
+
   protected openCreateMenu(): void {
+    this.sidebarCollapse.closeMobile();
     this.createFlow.openPicker();
   }
 }

@@ -33,7 +33,7 @@ import { ToastService } from '../../core/toast/toast.service';
       </header>
 
       <section class="card leads__toolbar justify-between">
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 min-w-0 w-full lg:w-auto">
           <div class="re-tabs">
             <button type="button" class="re-tab" [class.is-active]="!selectedDate() && tab() === 'today'" (click)="setTab('today')">Today</button>
             <button type="button" class="re-tab" [class.is-active]="!selectedDate() && tab() === 'upcoming'" (click)="setTab('upcoming')">Upcoming</button>
@@ -43,8 +43,7 @@ import { ToastService } from '../../core/toast/toast.service';
           <div class="flex flex-wrap items-center gap-2">
             <input
               type="date"
-              class="re-control"
-              style="width: auto; min-width: 145px"
+              class="re-control w-full sm:w-auto sm:min-w-[145px]"
               [ngModel]="selectedDate()"
               (ngModelChange)="onDateFilterChange($event)"
               aria-label="Filter site visits by date"
@@ -69,7 +68,7 @@ import { ToastService } from '../../core/toast/toast.service';
             }
           </div>
         </div>
-        <label class="leads__search" style="max-width: 300px">
+        <label class="leads__search w-full sm:max-w-[300px]">
           <input class="leads__input" [(ngModel)]="search" (ngModelChange)="load()" placeholder="Search code, buyer, property..." />
         </label>
       </section>
@@ -239,7 +238,7 @@ import { ToastService } from '../../core/toast/toast.service';
             <input type="checkbox" [(ngModel)]="scheduleForm.pickupRequired" name="pickupRequired" />
             <span class="re-label">Cab / Buyer pickup required</span>
           </label>
-          <div class="re-field re-field--full flex justify-end gap-2 pt-2">
+          <div class="re-field re-field--full flex flex-wrap justify-end gap-2 pt-2">
             <button type="button" class="leads__btn leads__btn--ghost" (click)="closeScheduleModal()" [disabled]="saving()">Cancel</button>
             <button type="submit" class="leads__btn leads__btn--solid" [disabled]="saving()">
               {{ saving() ? 'Saving...' : (editingVisit() ? 'Save Changes' : 'Schedule Visit') }}

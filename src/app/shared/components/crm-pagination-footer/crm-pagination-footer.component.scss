@@ -194,6 +194,17 @@
     display: none;
   }
 
+  .crm-pagination-footer__btn {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+
+  .crm-pagination-footer__page-size-select,
+  .crm-pagination-footer__jump-input {
+    height: 2.5rem;
+    font-size: 16px;
+  }
+
   .crm-pagination-footer__jump-text {
     position: absolute;
     width: 1px;

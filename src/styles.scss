@@ -59,8 +59,9 @@
 html,
 body {
   height: 100%;
+  max-width: 100%;
   margin: 0;
-  overflow: hidden;
+  overflow-x: hidden;
 }
 
 body {
@@ -70,7 +71,25 @@ body {
   transition: var(--transition-theme);
 }
 
+img,
+svg,
+video,
+canvas,
+iframe {
+  max-width: 100%;
+  height: auto;
+}
+
 button,
 input {
   font-family: inherit;
+}
+
+/* Prevent iOS auto-zoom on form inputs and ensure touch-friendly targets on mobile */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }

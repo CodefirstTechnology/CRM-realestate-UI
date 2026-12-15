@@ -1,6 +1,8 @@
 import { NgComponentOutlet } from '@angular/common';
-import { Component, effect, inject, signal, Type, untracked } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, DestroyRef, effect, inject, signal, Type, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { CreateFlowService } from '../../core/create-flow/create-flow.service';
 import { SidebarCollapseService } from '../../core/layout/sidebar-collapse.service';
@@ -19,9 +21,14 @@ import { CrmSidebarComponent } from '../crm-sidebar/crm-sidebar.component';
   imports: [RouterOutlet, CrmNavbarComponent, CrmSidebarComponent, CrmRouteLoadingComponent, NgComponentOutlet],
   templateUrl: './crm-shell.component.html',
   styleUrl: './crm-shell.component.scss',
+  host: {
+    '(document:keydown.escape)': 'onEscape()',
+  },
 })
 export class CrmShellComponent {
   protected readonly sidebarCollapse = inject(SidebarCollapseService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly sessionTracker = inject(UserSessionTrackerService);
   private readonly signalR = inject(UserStatusSignalRService);
@@ -33,6 +40,15 @@ export class CrmShellComponent {
   protected readonly overlaysComponent = signal<Type<unknown> | null>(null);
 
   constructor() {
+    this.router.events
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        this.sidebarCollapse.closeMobile();
+      });
+
     this.auth.refreshSessionPermissions();
     const user = this.auth.user();
     if (user?.id) {
@@ -48,6 +64,12 @@ export class CrmShellComponent {
       if (!needsOverlays) return;
       untracked(() => this.ensureOverlaysLoaded());
     });
+  }
+
+  protected onEscape(): void {
+    if (this.sidebarCollapse.mobileOpen()) {
+      this.sidebarCollapse.closeMobile();
+    }
   }
 
   private ensureOverlaysLoaded(): void {

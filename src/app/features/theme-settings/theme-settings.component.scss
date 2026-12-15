@@ -10,7 +10,9 @@
   top: 0;
   right: 0;
   width: min(400px, 100vw);
-  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: 100;
   background: var(--surface);
   color: var(--text-primary);
@@ -291,5 +293,21 @@
 
   &:hover {
     filter: brightness(1.05);
+  }
+}
+
+@media (max-width: 639px) {
+  .ts-panel {
+    width: 100vw;
+  }
+
+  .ts-icon-close,
+  .ts-preset,
+  .ts-btn {
+    min-height: 44px;
+  }
+
+  .ts-icon-close {
+    min-width: 44px;
   }
 }

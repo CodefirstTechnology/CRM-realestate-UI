@@ -1,7 +1,19 @@
 <aside class="sidebar">
   <div class="sidebar__brand">
-    <span class="sidebar__logo">PropEdge</span>
-    <span class="sidebar__tag">Realty</span>
+    <div class="sidebar__brand-main">
+      <span class="sidebar__logo">PropEdge</span>
+      <span class="sidebar__tag">Realty</span>
+    </div>
+    <button
+      type="button"
+      class="sidebar__mobile-close"
+      (click)="closeMobile()"
+      aria-label="Close navigation menu"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M18 6 6 18M6 6l12 12" />
+      </svg>
+    </button>
   </div>
   <div class="sidebar__create-wrap">
     <button type="button" class="sidebar__create" (click)="openCreateMenu()" aria-haspopup="dialog" aria-label="Create new record">
@@ -14,7 +26,7 @@
     </button>
   </div>
   <nav class="sidebar__nav" aria-label="Main">
-    <a routerLink="/dashboard" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" class="nav-item">
+    <a routerLink="/dashboard" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" class="nav-item" (click)="closeMobile()">
       <span class="nav-item__icon" aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="3" width="7" height="9" rx="1" />
@@ -27,7 +39,7 @@
     </a>
 
     @if (showProperties()) {
-      <a routerLink="/properties" routerLinkActive="is-active" class="nav-item">
+      <a routerLink="/properties" routerLinkActive="is-active" class="nav-item" (click)="closeMobile()">
         <span class="nav-item__icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" />
@@ -38,7 +50,7 @@
     }
 
     @if (showLeads()) {
-      <a routerLink="/leads" routerLinkActive="is-active" class="nav-item">
+      <a routerLink="/leads" routerLinkActive="is-active" class="nav-item" (click)="closeMobile()">
         <span class="nav-item__icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -52,7 +64,7 @@
     }
 
     @if (showSiteVisits()) {
-      <a routerLink="/site-visits" routerLinkActive="is-active" class="nav-item">
+      <a routerLink="/site-visits" routerLinkActive="is-active" class="nav-item" (click)="closeMobile()">
         <span class="nav-item__icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
@@ -64,7 +76,7 @@
     }
 
     @if (showDeals()) {
-      <a routerLink="/deals" routerLinkActive="is-active" class="nav-item">
+      <a routerLink="/deals" routerLinkActive="is-active" class="nav-item" (click)="closeMobile()">
         <span class="nav-item__icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" fill="none" stroke-linejoin="round" />
@@ -75,7 +87,7 @@
     }
 
     @if (showContacts()) {
-      <a routerLink="/contacts" routerLinkActive="is-active" class="nav-item">
+      <a routerLink="/contacts" routerLinkActive="is-active" class="nav-item" (click)="closeMobile()">
         <span class="nav-item__icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="4" y="4" width="16" height="16" rx="2" />
@@ -88,7 +100,7 @@
     }
 
     @if (showTasks()) {
-      <a routerLink="/follow-ups" routerLinkActive="is-active" class="nav-item">
+      <a routerLink="/follow-ups" routerLinkActive="is-active" class="nav-item" (click)="closeMobile()">
         <span class="nav-item__icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
@@ -102,7 +114,7 @@
 
   <div class="sidebar__footer-nav">
     @if (showSettings()) {
-      <a routerLink="/settings" routerLinkActive="is-active" class="nav-item">
+      <a routerLink="/settings" routerLinkActive="is-active" class="nav-item" (click)="closeMobile()">
         <span class="nav-item__icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="3" />

@@ -64,7 +64,7 @@ import { type TokenReceiptDealPayload, TokenReceiptPdfService } from './token-re
             <h2 class="text-sm font-bold mb-3">Payment Milestones</h2>
             <div class="grid gap-2 mb-4">
               @for (m of milestones(); track m.id) {
-                <div class="p-3 rounded border flex items-center justify-between gap-2" style="border-color: var(--card-border)">
+                <div class="p-3 rounded border flex flex-col sm:flex-row sm:items-center justify-between gap-2" style="border-color: var(--card-border)">
                   <div>
                     <div class="font-semibold text-sm">{{ m.milestoneTitle }}</div>
                     <div class="text-xs" style="color: var(--text-muted)">
@@ -72,7 +72,7 @@ import { type TokenReceiptDealPayload, TokenReceiptPdfService } from './token-re
                       @if (m.paymentReference) { · Ref: {{ m.paymentReference }} }
                     </div>
                   </div>
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
                     <span class="leads__tag" [class]="m.status === 'Paid' ? 'leads__tag--ok' : 'leads__tag--warn'">{{ m.status }}</span>
                     @if (m.status !== 'Paid') {
                       <button type="button" class="leads__btn leads__btn--ghost" style="padding: 0.25rem 0.5rem" (click)="markMilestonePaid(m)">Mark Paid</button>
@@ -81,7 +81,7 @@ import { type TokenReceiptDealPayload, TokenReceiptPdfService } from './token-re
                 </div>
               }
             </div>
-            <div class="grid grid-cols-3 gap-2 pt-3 border-t" style="border-color: var(--card-border)">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-3 border-t" style="border-color: var(--card-border)">
               <input class="re-control" [(ngModel)]="newMilestoneTitle" placeholder="Milestone title" />
               <input type="number" class="re-control" [(ngModel)]="newMilestoneAmount" placeholder="Amount ₹" />
               <button type="button" class="leads__btn leads__btn--solid" (click)="addMilestone()">+ Add Milestone</button>
@@ -92,7 +92,7 @@ import { type TokenReceiptDealPayload, TokenReceiptPdfService } from './token-re
             <h2 class="text-sm font-bold mb-3">Document Verification Checklist</h2>
             <div class="grid gap-2 mb-4">
               @for (doc of documents(); track doc.id) {
-                <div class="p-3 rounded border flex items-center justify-between gap-2" style="border-color: var(--card-border)">
+                <div class="p-3 rounded border flex flex-col sm:flex-row sm:items-center justify-between gap-2" style="border-color: var(--card-border)">
                   <div>
                     <div class="font-semibold text-sm">{{ doc.documentType }}</div>
                     <div class="text-xs" style="color: var(--text-muted)">{{ doc.title }}</div>

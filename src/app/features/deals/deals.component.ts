@@ -88,7 +88,7 @@ import { DEAL_PIPELINE_STAGES } from './token-receipt-pdf.config';
       } @else {
         <section class="card leads__table-wrap">
           <div class="leads__scroll">
-            <table class="leads__table">
+            <table class="leads__table leads__table--sticky">
               <thead>
                 <tr>
                   <th>Booking #</th>
@@ -182,7 +182,7 @@ import { DEAL_PIPELINE_STAGES } from './token-receipt-pdf.config';
             <span class="re-label">Commission (%)</span>
             <input type="number" step="0.1" class="re-control" [(ngModel)]="form.commissionPercent" name="commissionPercent" />
           </label>
-          <div class="re-field re-field--full flex justify-end gap-2 pt-2">
+          <div class="re-field re-field--full flex flex-wrap justify-end gap-2 pt-2">
             <button type="button" class="leads__btn leads__btn--ghost" (click)="modalOpen.set(false)">Cancel</button>
             <button type="submit" class="leads__btn leads__btn--solid">Create Booking</button>
           </div>

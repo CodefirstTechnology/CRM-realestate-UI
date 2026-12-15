@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
+import { SidebarCollapseService } from '../../core/layout/sidebar-collapse.service';
 import { NotificationsPanelService } from '../../core/notifications/notifications-panel.service';
 import { ProfilePanelService } from '../../core/profile/profile-panel.service';
 import { CompanyBrandingService } from '../../core/services/company-branding.service';
@@ -14,6 +15,7 @@ import { ThemePanelService } from '../../core/theme/theme-panel.service';
 export class CrmNavbarComponent {
   protected readonly auth = inject(AuthService);
   protected readonly branding = inject(CompanyBrandingService);
+  protected readonly sidebarCollapse = inject(SidebarCollapseService);
   protected readonly themePanel = inject(ThemePanelService);
   protected readonly profilePanel = inject(ProfilePanelService);
   protected readonly notificationsPanel = inject(NotificationsPanelService);
@@ -35,6 +37,10 @@ export class CrmNavbarComponent {
     const c = this.notificationsPanel.unreadCount();
     return c > 9 ? '9+' : String(c);
   });
+
+  protected toggleMobileSidebar(): void {
+    this.sidebarCollapse.toggleMobile();
+  }
 
   protected openTheme(): void {
     this.themePanel.toggle();

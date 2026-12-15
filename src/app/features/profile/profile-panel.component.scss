@@ -10,7 +10,9 @@
   top: 0;
   right: 0;
   width: min(360px, 100vw);
-  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: 100;
   background: var(--surface);
   color: var(--text-primary);
@@ -153,4 +155,21 @@
   padding: 0.5rem 1rem;
   border-radius: var(--radius-sm);
   cursor: pointer;
+}
+
+@media (max-width: 639px) {
+  .pp-panel {
+    width: 100vw;
+  }
+
+  .pp-close,
+  .pp-link,
+  .pp-signout,
+  .pp-done {
+    min-height: 44px;
+  }
+
+  .pp-close {
+    min-width: 44px;
+  }
 }

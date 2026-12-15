@@ -42,16 +42,16 @@ import { formatIndianCurrency } from '../../shared/utils/format-inr.util';
             <p class="text-sm mt-4" style="color: var(--text-muted)">{{ p['description'] || 'No additional description.' }}</p>
 
             <h3 class="text-sm font-bold mt-6 mb-2">Media &amp; Brochure Links</h3>
-            <div class="flex gap-2 mb-3">
+            <div class="flex flex-col sm:flex-row gap-2 mb-3">
               <input class="re-control" [(ngModel)]="newMediaTitle" placeholder="Title (e.g. Floor Plan)" />
               <input class="re-control" [(ngModel)]="newMediaUrl" placeholder="https://..." />
-              <button type="button" class="leads__btn leads__btn--solid" (click)="addMedia()">Add</button>
+              <button type="button" class="leads__btn leads__btn--solid shrink-0" (click)="addMedia()">Add</button>
             </div>
             <div class="grid gap-2">
               @for (m of mediaList(); track m.id) {
-                <div class="flex items-center justify-between p-2 rounded border text-sm" style="border-color: var(--card-border)">
-                  <a [href]="m.url" target="_blank" class="leads__name-link">{{ m.title || m.mediaType }}</a>
-                  <button type="button" class="leads__btn leads__btn--danger" style="padding: 0.2rem 0.5rem" (click)="removeMedia(m.id)">Remove</button>
+                <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded border text-sm" style="border-color: var(--card-border)">
+                  <a [href]="m.url" target="_blank" class="leads__name-link break-all min-w-0">{{ m.title || m.mediaType }}</a>
+                  <button type="button" class="leads__btn leads__btn--danger shrink-0" style="padding: 0.2rem 0.5rem" (click)="removeMedia(m.id)">Remove</button>
                 </div>
               } @empty {
                 <p class="text-xs" style="color: var(--text-muted)">No media links added.</p>

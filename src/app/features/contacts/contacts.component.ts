@@ -32,14 +32,14 @@ import { ToastService } from '../../core/toast/toast.service';
             <button type="button" class="re-tab" [class.is-active]="typeFilter === t" (click)="setType(t)">{{ t }}</button>
           }
         </div>
-        <label class="leads__search" style="max-width: 300px">
+        <label class="leads__search w-full sm:max-w-[300px]">
           <input class="leads__input" [(ngModel)]="search" (ngModelChange)="load()" placeholder="Search name, mobile, locality..." />
         </label>
       </section>
 
       <section class="card leads__table-wrap">
         <div class="leads__scroll">
-          <table class="leads__table">
+          <table class="leads__table leads__table--sticky">
             <thead>
               <tr>
                 <th>Name</th>
@@ -132,7 +132,7 @@ import { ToastService } from '../../core/toast/toast.service';
             <span class="re-label">Address</span>
             <input class="re-control" [(ngModel)]="form.address" name="address" />
           </label>
-          <div class="re-field re-field--full flex justify-end gap-2 pt-2">
+          <div class="re-field re-field--full flex flex-wrap justify-end gap-2 pt-2">
             <button type="button" class="leads__btn leads__btn--ghost" (click)="modalOpen.set(false)">Cancel</button>
             <button type="submit" class="leads__btn leads__btn--solid">Save Contact</button>
           </div>

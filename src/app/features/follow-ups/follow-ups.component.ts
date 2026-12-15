@@ -163,7 +163,7 @@ import { ToastService } from '../../core/toast/toast.service';
             <span class="re-label">Notes</span>
             <textarea class="re-control" rows="2" [(ngModel)]="form.description" name="description"></textarea>
           </label>
-          <div class="re-field re-field--full flex justify-end gap-2 pt-2">
+          <div class="re-field re-field--full flex flex-wrap justify-end gap-2 pt-2">
             <button type="button" class="leads__btn leads__btn--ghost" (click)="modalOpen.set(false)">Cancel</button>
             <button type="submit" class="leads__btn leads__btn--solid">Create Follow-up</button>
           </div>

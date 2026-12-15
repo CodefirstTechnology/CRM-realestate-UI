@@ -60,9 +60,58 @@
   -webkit-overflow-scrolling: touch;
 }
 
-@media (max-width: 900px) {
+.shell__backdrop {
+  display: none;
+}
+
+@media (max-width: 1023px) {
   .shell {
-    --shell-sidebar-w: 72px;
+    --shell-sidebar-w: 260px;
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+
+  .shell__backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: rgb(15 23 42 / 0.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+    cursor: pointer;
+  }
+
+  .shell--mobile-open .shell__backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .shell__sidebar {
+    z-index: 50;
+    width: min(260px, 85vw);
+    height: 100dvh;
+    max-height: 100dvh;
+    transform: translateX(-100%);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+    box-shadow: 0 20px 45px rgb(15 23 42 / 0.25);
+  }
+
+  .shell--mobile-open .shell__sidebar {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  .shell__main {
+    margin-left: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
   }
 
   .shell__content {
@@ -70,33 +119,8 @@
   }
 }
 
-@media (max-width: 600px) {
-  .shell {
-    flex-direction: column;
-    height: 100vh;
-    max-height: 100vh;
-  }
-
-  /* Stack layout: scrollable column above bottom nav strip */
-  .shell__sidebar {
-    position: relative;
-    top: auto;
-    left: auto;
-    width: 100%;
-    height: auto;
-    max-height: none;
-    flex-shrink: 0;
-    order: 2;
-    overflow: visible;
-  }
-
-  .shell__main {
-    order: 1;
-    flex: 1 1 auto;
-    margin-left: 0;
-    height: auto;
-    min-height: 0;
-    max-height: none;
-    overflow: hidden;
+@media (max-width: 639px) {
+  .shell__content {
+    padding: 0.875rem;
   }
 }
