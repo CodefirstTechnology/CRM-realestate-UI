@@ -116,8 +116,19 @@ export interface SiteVisitItem {
   pickupRequired: boolean;
   visitStatus: string;
   buyerInterest: string;
+  outcome?: string;
   feedbackNotes: string;
   nextFollowupAt?: string | null;
+}
+
+export interface SiteVisitOutcomeResponse {
+  id: number;
+  visitCode: string;
+  visitStatus: string;
+  buyerInterest?: string;
+  outcome?: string;
+  dealId?: number | null;
+  dealCreated?: boolean;
 }
 
 export interface DashboardDateVisitItem {
@@ -165,9 +176,12 @@ export interface DealItem {
   propertyTitle?: string | null;
   propertyType?: string | null;
   transactionType?: string | null;
+  propertyStatus?: string | null;
   locality?: string | null;
   dealOwnerId?: number | null;
   dealOwnerName: string;
+  sourceSiteVisitId?: number | null;
+  sourceVisitCode?: string | null;
   agreedPrice: number;
   tokenAmount: number;
   tokenPaidAt?: string | null;
@@ -185,7 +199,17 @@ export interface DealItem {
   totalAmountPaid?: number;
   hasOverdueMilestones?: boolean;
   hasPendingMilestones?: boolean;
-  hasDueUnpaidMilestones?: boolean;
+  visitedStages?: string[];
+}
+
+export interface DealStageUpdatePayload {
+  status: string;
+  lostReason?: string;
+  comment?: string;
+  tokenAmount?: number;
+  tokenPaidAt?: string;
+  tokenPaymentMode?: string;
+  paymentReference?: string;
 }
 
 export interface ContactItem {
@@ -362,14 +386,14 @@ export class RealEstateApiService {
     if (date.trim()) params = params.set('date', date.trim());
     return this.http.get<SiteVisitItem[]>(`${this.base}/site-visits`, { params });
   }
-  scheduleSiteVisit(body: Record<string, unknown>): Observable<Record<string, unknown>> {
-    return this.http.post<Record<string, unknown>>(`${this.base}/site-visits`, body);
+  scheduleSiteVisit(body: Record<string, unknown>): Observable<SiteVisitOutcomeResponse> {
+    return this.http.post<SiteVisitOutcomeResponse>(`${this.base}/site-visits`, body);
   }
-  updateSiteVisit(id: number, body: Record<string, unknown>): Observable<Record<string, unknown>> {
-    return this.http.put<Record<string, unknown>>(`${this.base}/site-visits/${id}`, body);
+  updateSiteVisit(id: number, body: Record<string, unknown>): Observable<SiteVisitOutcomeResponse> {
+    return this.http.put<SiteVisitOutcomeResponse>(`${this.base}/site-visits/${id}`, body);
   }
-  completeSiteVisit(id: number, body: Record<string, unknown>): Observable<unknown> {
-    return this.http.post(`${this.base}/site-visits/${id}/complete`, body);
+  completeSiteVisit(id: number, body: Record<string, unknown>): Observable<SiteVisitOutcomeResponse> {
+    return this.http.post<SiteVisitOutcomeResponse>(`${this.base}/site-visits/${id}/complete`, body);
   }
   deleteSiteVisit(id: number): Observable<unknown> {
     return this.http.delete(`${this.base}/site-visits/${id}`);
@@ -392,8 +416,16 @@ export class RealEstateApiService {
   updateDeal(id: number, body: Record<string, unknown>): Observable<Record<string, unknown>> {
     return this.http.put<Record<string, unknown>>(`${this.base}/deals/${id}`, body);
   }
-  updateDealStage(id: number, status: string, lostReason?: string, comment?: string): Observable<unknown> {
-    return this.http.patch(`${this.base}/deals/${id}/stage`, { status, lostReason, comment });
+  updateDealStage(
+    id: number,
+    statusOrPayload: string | DealStageUpdatePayload,
+    lostReason?: string,
+    comment?: string,
+  ): Observable<unknown> {
+    const body: DealStageUpdatePayload = typeof statusOrPayload === 'string'
+      ? { status: statusOrPayload, lostReason, comment }
+      : statusOrPayload;
+    return this.http.patch(`${this.base}/deals/${id}/stage`, body);
   }
   addMilestone(dealId: number, body: Record<string, unknown>): Observable<unknown> {
     return this.http.post(`${this.base}/deals/${dealId}/milestones`, body);

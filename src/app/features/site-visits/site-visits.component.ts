@@ -9,6 +9,7 @@ import {
   type PropertyItem,
   RealEstateApiService,
   type SiteVisitItem,
+  type SiteVisitOutcomeResponse,
   type UserListItem,
 } from '../../core/services/real-estate-api.service';
 import { ToastService } from '../../core/toast/toast.service';
@@ -31,6 +32,27 @@ import { ToastService } from '../../core/toast/toast.service';
           }
         </div>
       </header>
+
+      @if (dealBridgeBanner(); as banner) {
+        <div
+          class="card p-3.5 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          style="border-color: color-mix(in srgb, #22c55e 45%, var(--card-border)); background: color-mix(in srgb, #22c55e 8%, var(--surface))"
+          role="status"
+        >
+          <div class="text-sm">
+            <strong style="color: #15803d">{{ banner.title }}</strong>
+            <span class="ml-1.5" style="color: var(--text-muted)">({{ banner.visitCode }})</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <a [routerLink]="['/deals', banner.dealId]" class="leads__btn leads__btn--solid" style="padding: 0.35rem 0.75rem">
+              {{ banner.actionLabel }} &rarr;
+            </a>
+            <button type="button" class="leads__btn leads__btn--ghost" style="padding: 0.35rem 0.65rem" (click)="dealBridgeBanner.set(null)">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      }
 
       <section class="card leads__toolbar justify-between">
         <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 min-w-0 w-full lg:w-auto">
@@ -115,6 +137,14 @@ import { ToastService } from '../../core/toast/toast.service';
                     <div class="flex flex-wrap items-center gap-1">
                       <span class="leads__tag" [class]="statusClass(v.visitStatus)">{{ v.visitStatus }}</span>
                       @if (v.buyerInterest) { <span class="leads__tag leads__tag--accent">{{ v.buyerInterest }}</span> }
+                      @if (v.outcome) {
+                        <span
+                          class="leads__tag"
+                          [class]="v.outcome === 'Positive' ? 'leads__tag--ok' : v.outcome === 'Negative' ? 'leads__tag--bad' : 'leads__tag--muted'"
+                        >
+                          {{ v.outcome }}
+                        </span>
+                      }
                     </div>
                     @if (v.feedbackNotes) {
                       <div class="text-xs mt-1 truncate max-w-[220px]" style="color: var(--text-muted)" [title]="v.feedbackNotes">
@@ -226,6 +256,15 @@ import { ToastService } from '../../core/toast/toast.service';
               </select>
             </label>
             <label class="re-field re-field--full">
+              <span class="re-label">Visit Outcome (Positive auto-creates Discussion Deal)</span>
+              <select class="re-control" [(ngModel)]="scheduleForm.outcome" name="outcome">
+                <option value="">Not Recorded</option>
+                <option value="Positive">Positive (Proceed to Discussion Deal)</option>
+                <option value="Neutral">Neutral (Needs Follow-up)</option>
+                <option value="Negative">Negative (Not Interested)</option>
+              </select>
+            </label>
+            <label class="re-field re-field--full">
               <span class="re-label">Next Follow-up Date &amp; Time (Optional)</span>
               <input type="datetime-local" class="re-control" [(ngModel)]="scheduleForm.nextFollowupAt" name="nextFollowupAt" />
             </label>
@@ -264,6 +303,15 @@ import { ToastService } from '../../core/toast/toast.service';
               <option value="Hot">Hot (Ready for Token)</option>
               <option value="Warm">Warm (Considering)</option>
               <option value="Cold">Cold (Not Matched)</option>
+            </select>
+          </label>
+          <label class="re-field">
+            <span class="re-label">Visit Outcome</span>
+            <select class="re-control" [(ngModel)]="completeForm.outcome" name="outcome">
+              <option value="">Not Recorded</option>
+              <option value="Positive">Positive (Auto-create Discussion Deal)</option>
+              <option value="Neutral">Neutral (Needs Follow-up)</option>
+              <option value="Negative">Negative (Not Interested)</option>
             </select>
           </label>
           <label class="re-field">
@@ -321,6 +369,12 @@ export class SiteVisitsComponent implements OnInit {
   protected readonly editingVisit = signal<SiteVisitItem | null>(null);
   protected readonly completeOpen = signal(false);
   protected readonly deleteTarget = signal<SiteVisitItem | null>(null);
+  protected readonly dealBridgeBanner = signal<{
+    dealId: number;
+    visitCode: string;
+    title: string;
+    actionLabel: string;
+  } | null>(null);
   protected readonly saving = signal(false);
   protected readonly deleting = signal(false);
 
@@ -329,6 +383,7 @@ export class SiteVisitsComponent implements OnInit {
   protected completeForm = {
     visitStatus: 'Completed',
     buyerInterest: 'Warm',
+    outcome: '',
     feedbackNotes: '',
     nextFollowupAt: '',
   };
@@ -391,6 +446,7 @@ export class SiteVisitsComponent implements OnInit {
       pickupRequired: Boolean(v.pickupRequired),
       visitStatus: v.visitStatus || 'Scheduled',
       buyerInterest: v.buyerInterest || '',
+      outcome: v.outcome || '',
       feedbackNotes: v.feedbackNotes || '',
       nextFollowupAt: v.nextFollowupAt ? this.toLocalDatetimeInput(v.nextFollowupAt) : '',
     };
@@ -417,6 +473,7 @@ export class SiteVisitsComponent implements OnInit {
       pickupRequired: this.scheduleForm.pickupRequired,
       visitStatus: editing ? this.scheduleForm.visitStatus : 'Scheduled',
       buyerInterest: editing ? this.scheduleForm.buyerInterest : '',
+      outcome: editing ? this.scheduleForm.outcome : '',
       feedbackNotes: editing ? this.scheduleForm.feedbackNotes : '',
       nextFollowupAt: editing && this.scheduleForm.nextFollowupAt
         ? new Date(this.scheduleForm.nextFollowupAt).toISOString()
@@ -429,10 +486,11 @@ export class SiteVisitsComponent implements OnInit {
       : this.api.scheduleSiteVisit(payload);
 
     req$.subscribe({
-      next: () => {
+      next: (res) => {
         this.saving.set(false);
         this.toast.success(editing ? 'Site visit updated' : 'Site visit scheduled');
         this.closeScheduleModal();
+        this.handleDealBridgeResponse(res as SiteVisitOutcomeResponse);
         this.load();
       },
       error: () => {
@@ -447,6 +505,7 @@ export class SiteVisitsComponent implements OnInit {
     this.completeForm = {
       visitStatus: 'Completed',
       buyerInterest: v.buyerInterest || 'Warm',
+      outcome: v.outcome || '',
       feedbackNotes: v.feedbackNotes || '',
       nextFollowupAt: v.nextFollowupAt ? this.toLocalDatetimeInput(v.nextFollowupAt) : '',
     };
@@ -457,16 +516,39 @@ export class SiteVisitsComponent implements OnInit {
     this.api.completeSiteVisit(this.activeVisitId, {
       visitStatus: this.completeForm.visitStatus,
       buyerInterest: this.completeForm.buyerInterest,
+      outcome: this.completeForm.outcome,
       feedbackNotes: this.completeForm.feedbackNotes,
       nextFollowupAt: this.completeForm.nextFollowupAt ? new Date(this.completeForm.nextFollowupAt).toISOString() : null,
     }).subscribe({
-      next: () => {
+      next: (res) => {
         this.toast.success('Site visit feedback logged');
         this.completeOpen.set(false);
+        this.handleDealBridgeResponse(res);
         this.load();
       },
       error: () => this.toast.error('Failed to log site visit feedback'),
     });
+  }
+
+  private handleDealBridgeResponse(res: SiteVisitOutcomeResponse | null | undefined): void {
+    if (!res?.dealId) return;
+    if (res.dealCreated) {
+      this.toast.success('Deal created in Discussion stage');
+      this.dealBridgeBanner.set({
+        dealId: res.dealId,
+        visitCode: res.visitCode,
+        title: 'Deal created in Discussion stage',
+        actionLabel: 'Open Deal',
+      });
+    } else {
+      this.toast.info('Linked to existing active Deal');
+      this.dealBridgeBanner.set({
+        dealId: res.dealId,
+        visitCode: res.visitCode,
+        title: 'Linked to existing active Deal',
+        actionLabel: 'View Deal',
+      });
+    }
   }
 
   protected confirmDelete(v: SiteVisitItem): void {
@@ -540,6 +622,7 @@ export class SiteVisitsComponent implements OnInit {
       pickupRequired: false,
       visitStatus: 'Scheduled',
       buyerInterest: '',
+      outcome: '',
       feedbackNotes: '',
       nextFollowupAt: '',
     };

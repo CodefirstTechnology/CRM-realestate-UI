@@ -5,6 +5,7 @@ export const TOKEN_RECEIPT_PDF_LAYOUT = {
 };
 
 export const DEAL_PIPELINE_STAGES = [
+  'Discussion',
   'Token Paid',
   'Hold',
   'Agreement',

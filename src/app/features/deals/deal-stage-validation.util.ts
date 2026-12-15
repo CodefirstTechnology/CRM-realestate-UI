@@ -18,20 +18,28 @@ export const DEAL_REQUIRED_CLOSING_DOCS = [
   'Index II',
 ] as const;
 
+export const DEAL_REQUIRED_RENT_DOCS = [
+  'KYC ID',
+  'Token Receipt',
+  'Sale Agreement',
+] as const;
+
 export interface DealReadinessInput {
   status: string;
   agreedPrice: number;
+  tokenAmount?: number;
   propertyId?: number | null;
+  propertyStatus?: string | null;
+  transactionType?: string | null;
   buyerContactId?: number | null;
   leadId?: number | null;
   verifiedDocTypes?: string[];
   totalAmountPaid?: number;
   hasOverdueMilestones?: boolean;
   hasPendingMilestones?: boolean;
-  hasDueUnpaidMilestones?: boolean;
   pendingMilestoneTitles?: string[];
   overdueMilestoneTitles?: string[];
-  dueUnpaidMilestoneTitles?: string[];
+  visitedStages?: string[];
 }
 
 export interface StageTransitionClassification {
@@ -40,6 +48,7 @@ export interface StageTransitionClassification {
   isTerminalReopen: boolean;
   requiresComment: boolean;
   requiresLostReason: boolean;
+  requiresTokenDetails: boolean;
   disabledReason?: string;
 }
 
@@ -51,15 +60,18 @@ export interface ParsedDealStageError {
 }
 
 const PROGRESSION_ORDER: Record<string, number> = {
-  'Token Paid': 0,
-  Agreement: 1,
-  'Loan Processing': 2,
-  Registration: 3,
-  'Closed Won': 4,
+  Discussion: 0,
+  'Token Paid': 1,
+  Agreement: 2,
+  'Loan Processing': 3,
+  Registration: 4,
+  'Closed Won': 5,
 };
 
 export function getNextSequentialStage(currentStage: string): string | null {
   switch (currentStage) {
+    case 'Discussion':
+      return 'Token Paid';
     case 'Token Paid':
     case 'Hold':
       return 'Agreement';
@@ -78,6 +90,7 @@ export function classifyDealTransition(
   currentStage: string,
   targetStage: string,
   canReopen: boolean,
+  tokenAmount = 0,
 ): StageTransitionClassification {
   if (currentStage === targetStage) {
     return {
@@ -86,6 +99,7 @@ export function classifyDealTransition(
       isTerminalReopen: false,
       requiresComment: false,
       requiresLostReason: false,
+      requiresTokenDetails: false,
     };
   }
 
@@ -98,6 +112,7 @@ export function classifyDealTransition(
         isTerminalReopen: true,
         requiresComment: true,
         requiresLostReason: targetStage === 'Lost',
+        requiresTokenDetails: false,
         disabledReason: `Reopening from ${currentStage} requires deals.reopen permission`,
       };
     }
@@ -107,6 +122,7 @@ export function classifyDealTransition(
       isTerminalReopen: true,
       requiresComment: true,
       requiresLostReason: targetStage === 'Lost',
+      requiresTokenDetails: targetStage === 'Token Paid' && tokenAmount <= 0,
     };
   }
 
@@ -117,6 +133,31 @@ export function classifyDealTransition(
       isTerminalReopen: false,
       requiresComment: false,
       requiresLostReason: true,
+      requiresTokenDetails: false,
+    };
+  }
+
+  // Entering Token Paid from Discussion (or unpaid Hold) opens the Record Booking Token modal
+  if (targetStage === 'Token Paid' && (currentStage === 'Discussion' || (currentStage === 'Hold' && tokenAmount <= 0))) {
+    return {
+      allowed: true,
+      isNoOp: false,
+      isTerminalReopen: false,
+      requiresComment: false,
+      requiresLostReason: false,
+      requiresTokenDetails: true,
+    };
+  }
+
+  // Entering Hold from Discussion without token requires an explicit comment
+  if (currentStage === 'Discussion' && targetStage === 'Hold' && tokenAmount <= 0) {
+    return {
+      allowed: true,
+      isNoOp: false,
+      isTerminalReopen: false,
+      requiresComment: true,
+      requiresLostReason: false,
+      requiresTokenDetails: false,
     };
   }
 
@@ -127,12 +168,13 @@ export function classifyDealTransition(
       isTerminalReopen: false,
       requiresComment: false,
       requiresLostReason: false,
+      requiresTokenDetails: false,
     };
   }
 
   let requiresComment = false;
   if (currentStage === 'Hold') {
-    requiresComment = targetStage !== 'Agreement';
+    requiresComment = targetStage !== 'Token Paid' && targetStage !== 'Agreement';
   } else if (currentStage in PROGRESSION_ORDER && targetStage in PROGRESSION_ORDER) {
     requiresComment = PROGRESSION_ORDER[targetStage] - PROGRESSION_ORDER[currentStage] !== 1;
   }
@@ -143,30 +185,65 @@ export function classifyDealTransition(
     isTerminalReopen: false,
     requiresComment,
     requiresLostReason: false,
+    requiresTokenDetails: false,
   };
 }
 
-export function evaluateDealStageGates(deal: DealReadinessInput, targetStage: string): string[] {
+export function evaluateDealStageGates(
+  deal: DealReadinessInput,
+  targetStage: string,
+  options: { checkTokenFields?: boolean } = {},
+): string[] {
   const missing: string[] = [];
   const verifiedSet = new Set((deal.verifiedDocTypes ?? []).map((d) => d.trim().toLowerCase()));
   const hasDoc = (docType: string) => verifiedSet.has(docType.toLowerCase());
   const agreedPrice = Number(deal.agreedPrice ?? 0);
   const totalPaid = Number(deal.totalAmountPaid ?? 0);
+  const isRent = (deal.transactionType ?? '').toLowerCase() === 'rent';
+
+  const checkPropertyAvailable = () => {
+    if (!deal.propertyId) {
+      missing.push('Link a Property before locking a booking');
+      return;
+    }
+    if (
+      (deal.status === 'Discussion' || deal.status === 'Lost') &&
+      deal.propertyStatus &&
+      deal.propertyStatus.toLowerCase() !== 'available'
+    ) {
+      missing.push(`Property must be Available (currently ${deal.propertyStatus})`);
+    }
+  };
 
   switch (targetStage) {
+    case 'Token Paid':
+      if (options.checkTokenFields && Number(deal.tokenAmount ?? 0) <= 0) {
+        missing.push('Record Booking Token amount (> ₹0), date, and payment mode');
+      }
+      checkPropertyAvailable();
+      break;
+
+    case 'Hold':
+      if (deal.status === 'Discussion' || deal.status === 'Lost') {
+        checkPropertyAvailable();
+      }
+      break;
+
     case 'Agreement':
       if (agreedPrice <= 0) missing.push('Set Agreed Price greater than ₹0');
       if (!deal.propertyId) missing.push('Link a Property to this booking');
       if (!deal.buyerContactId && !deal.leadId) missing.push('Link a Buyer Contact or Buyer Lead');
       if (!hasDoc('KYC ID')) missing.push('Verify document: KYC ID');
       if (!hasDoc('Token Receipt')) missing.push('Verify document: Token Receipt');
+      if (deal.status === 'Discussion' || deal.status === 'Lost') checkPropertyAvailable();
       break;
 
     case 'Loan Processing':
       if (!hasDoc('Sale Agreement')) missing.push('Verify document: Sale Agreement');
+      if (deal.status === 'Discussion' || deal.status === 'Lost') checkPropertyAvailable();
       break;
 
-    case 'Registration': {
+    case 'Registration':
       if (!hasDoc('Sale Agreement')) missing.push('Verify document: Sale Agreement');
       if (!hasDoc('RERA Doc')) missing.push('Verify document: RERA Doc');
 
@@ -177,26 +254,20 @@ export function evaluateDealStageGates(deal: DealReadinessInput, targetStage: st
       } else if (deal.hasOverdueMilestones) {
         missing.push('Clear overdue payment milestones');
       }
-
-      if (deal.dueUnpaidMilestoneTitles?.length) {
-        for (const title of deal.dueUnpaidMilestoneTitles) {
-          missing.push(`Pay scheduled milestone: ${title}`);
-        }
-      } else if (deal.hasDueUnpaidMilestones) {
-        missing.push('Complete payment milestones scheduled on or before today');
-      }
-
-      if (agreedPrice > 0) {
-        const required80 = Math.round(agreedPrice * 0.8);
-        if (totalPaid < required80) {
-          missing.push(`Collect at least 80% of Agreed Price (Paid ₹${totalPaid.toLocaleString('en-IN')} of ₹${required80.toLocaleString('en-IN')})`);
-        }
-      }
+      if (deal.status === 'Discussion' || deal.status === 'Lost') checkPropertyAvailable();
       break;
-    }
 
-    case 'Closed Won':
-      for (const docType of DEAL_REQUIRED_CLOSING_DOCS) {
+    case 'Closed Won': {
+      if (!isRent) {
+        const visited = new Set((deal.visitedStages ?? []).map((s) => s.toLowerCase()));
+        visited.add(deal.status.toLowerCase());
+        if (!visited.has('agreement') || !visited.has('registration')) {
+          missing.push('Sale deals must pass through Agreement and Registration before Closed Won');
+        }
+      }
+
+      const requiredDocs = isRent ? DEAL_REQUIRED_RENT_DOCS : DEAL_REQUIRED_CLOSING_DOCS;
+      for (const docType of requiredDocs) {
         if (!hasDoc(docType)) missing.push(`Verify document: ${docType}`);
       }
       if (agreedPrice <= 0) missing.push('Set Agreed Price greater than ₹0');
@@ -213,6 +284,7 @@ export function evaluateDealStageGates(deal: DealReadinessInput, targetStage: st
         missing.push(`Total paid across milestones (₹${totalPaid.toLocaleString('en-IN')}) must equal Agreed Price (₹${agreedPrice.toLocaleString('en-IN')})`);
       }
       break;
+    }
   }
 
   return missing;
@@ -227,12 +299,12 @@ export function getStageOptionState(
     return { disabled: false, title: 'Current stage' };
   }
 
-  const transition = classifyDealTransition(deal.status, optionStage, canReopen);
+  const transition = classifyDealTransition(deal.status, optionStage, canReopen, deal.tokenAmount ?? 0);
   if (!transition.allowed) {
     return { disabled: true, title: transition.disabledReason ?? 'Not permitted' };
   }
 
-  const missing = evaluateDealStageGates(deal, optionStage);
+  const missing = evaluateDealStageGates(deal, optionStage, { checkTokenFields: false });
   if (missing.length > 0) {
     return {
       disabled: true,
@@ -240,11 +312,14 @@ export function getStageOptionState(
     };
   }
 
+  if (transition.requiresTokenDetails) {
+    return { disabled: false, title: 'Opens Record Booking Token dialog' };
+  }
   if (transition.isTerminalReopen) {
     return { disabled: false, title: 'Requires reopen reason/comment' };
   }
   if (transition.requiresComment) {
-    return { disabled: false, title: 'Requires reason/comment for skip or backward move' };
+    return { disabled: false, title: 'Requires reason/comment' };
   }
   if (transition.requiresLostReason) {
     return { disabled: false, title: 'Requires Lost Reason' };

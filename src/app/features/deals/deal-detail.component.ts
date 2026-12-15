@@ -70,7 +70,10 @@ interface DealStageHistoryRow {
       } @else if (deal(); as d) {
         <header class="re-head">
           <div>
-            <p class="re-eyebrow">{{ d['dealNumber'] }} · {{ d['status'] }}</p>
+            <p class="re-eyebrow">
+              {{ d['dealNumber'] }} · {{ d['status'] }}
+              @if (d['sourceVisitCode']) { · From Visit {{ d['sourceVisitCode'] }} }
+            </p>
             <h1 class="re-title">{{ d['title'] }}</h1>
             <p class="re-sub">Buyer: {{ d['buyerName'] }} ({{ d['buyerMobile'] }}) · Advisor: {{ d['dealOwnerName'] }}</p>
           </div>
@@ -315,6 +318,50 @@ interface DealStageHistoryRow {
         }
       }
 
+      <!-- Record Booking Token Modal (Discussion -> Token Paid) -->
+      <app-crm-modal [open]="tokenModalOpen()" title="Record Booking Token" size="md" (dismiss)="tokenModalOpen.set(false)">
+        <form class="re-form-grid" (ngSubmit)="submitTokenModal()">
+          <p class="re-field re-field--full text-sm m-0" style="color: var(--text-muted)">
+            Moving to <strong>Token Paid</strong> locks the property as <strong>Hold</strong> and verifies the Token Receipt document.
+          </p>
+          <label class="re-field">
+            <span class="re-label">Token Amount (₹) *</span>
+            <input type="number" min="1" class="re-control" [(ngModel)]="tokenForm.tokenAmount" name="tokenAmount" required />
+          </label>
+          <label class="re-field">
+            <span class="re-label">Payment Mode *</span>
+            <select class="re-control" [(ngModel)]="tokenForm.tokenPaymentMode" name="tokenPaymentMode" required>
+              <option value="RTGS">RTGS / NEFT</option>
+              <option value="Cheque">Cheque</option>
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+            </select>
+          </label>
+          <label class="re-field">
+            <span class="re-label">Token Paid Date &amp; Time *</span>
+            <input type="datetime-local" class="re-control" [(ngModel)]="tokenForm.tokenPaidAt" name="tokenPaidAt" required />
+          </label>
+          <label class="re-field">
+            <span class="re-label">Payment Reference (UTR / Cheque No)</span>
+            <input class="re-control" [(ngModel)]="tokenForm.paymentReference" name="paymentReference" placeholder="e.g. RTGS-849201" />
+          </label>
+          <label class="re-field re-field--full">
+            <span class="re-label">Notes (Optional)</span>
+            <input class="re-control" [(ngModel)]="tokenForm.comment" name="tokenComment" placeholder="Token received from buyer" />
+          </label>
+          <div class="re-field re-field--full flex flex-wrap justify-end gap-2 pt-2">
+            <button type="button" class="leads__btn leads__btn--ghost" (click)="tokenModalOpen.set(false)" [disabled]="transitionSubmitting()">Cancel</button>
+            <button
+              type="submit"
+              class="leads__btn leads__btn--solid"
+              [disabled]="transitionSubmitting() || tokenForm.tokenAmount <= 0 || !tokenForm.tokenPaidAt"
+            >
+              {{ transitionSubmitting() ? 'Recording...' : 'Confirm Token & Move Stage' }}
+            </button>
+          </div>
+        </form>
+      </app-crm-modal>
+
       <!-- Mark Milestone Paid Modal -->
       <app-crm-modal [open]="paidModalOpen()" title="Mark Milestone Paid" size="sm" (dismiss)="paidModalOpen.set(false)">
         @if (payingMilestone(); as pm) {
@@ -435,6 +482,7 @@ export class DealDetailComponent implements OnInit {
 
   protected readonly lostModalOpen = signal(false);
   protected readonly commentModalOpen = signal(false);
+  protected readonly tokenModalOpen = signal(false);
   protected readonly gateBlockerOpen = signal(false);
   protected readonly gateBlockerTarget = signal('');
   protected readonly gateBlockerItems = signal<string[]>([]);
@@ -444,6 +492,13 @@ export class DealDetailComponent implements OnInit {
 
   protected lostReasonChoice: string = DEAL_LOST_REASONS[0];
   protected transitionComment = '';
+  protected tokenForm = {
+    tokenAmount: 500000,
+    tokenPaymentMode: 'RTGS',
+    tokenPaidAt: new Date().toISOString().slice(0, 16),
+    paymentReference: '',
+    comment: '',
+  };
   protected commentText = '';
 
   protected newMilestoneTitle = '';
@@ -466,24 +521,24 @@ export class DealDetailComponent implements OnInit {
 
   protected readonly readinessInput = computed<DealReadinessInput>(() => {
     const d = this.deal();
+    const p = this.property();
     const ms = this.milestones();
-    const todayIso = new Date().toISOString().slice(0, 10);
     return {
-      status: String(d?.['status'] ?? 'Token Paid'),
+      status: String(d?.['status'] ?? 'Discussion'),
       agreedPrice: Number(d?.['agreedPrice'] ?? 0),
+      tokenAmount: Number(d?.['tokenAmount'] ?? 0),
       propertyId: (d?.['propertyId'] as number | null) ?? null,
+      propertyStatus: p?.['status'] ? String(p['status']) : null,
+      transactionType: p?.['transactionType'] ? String(p['transactionType']) : null,
       buyerContactId: (d?.['buyerContactId'] as number | null) ?? null,
       leadId: (d?.['leadId'] as number | null) ?? null,
       verifiedDocTypes: this.documents().filter((x) => x.isVerified).map((x) => x.documentType),
       totalAmountPaid: this.totalMilestonesPaid(),
       hasOverdueMilestones: ms.some((m) => m.status === 'Overdue'),
       hasPendingMilestones: ms.some((m) => m.status === 'Pending' || m.status === 'Overdue'),
-      hasDueUnpaidMilestones: ms.some((m) => m.dueDate && m.dueDate.slice(0, 10) <= todayIso && m.status !== 'Paid'),
       overdueMilestoneTitles: ms.filter((m) => m.status === 'Overdue').map((m) => m.milestoneTitle),
       pendingMilestoneTitles: ms.filter((m) => m.status === 'Pending' || m.status === 'Overdue').map((m) => m.milestoneTitle),
-      dueUnpaidMilestoneTitles: ms
-        .filter((m) => m.dueDate && m.dueDate.slice(0, 10) <= todayIso && m.status !== 'Paid' && m.status !== 'Overdue')
-        .map((m) => m.milestoneTitle),
+      visitedStages: (d?.['visitedStages'] as string[] | undefined) ?? [],
     };
   });
 
@@ -492,7 +547,7 @@ export class DealDetailComponent implements OnInit {
   protected readonly nextStageMissing = computed(() => {
     const ns = this.nextStage();
     if (!ns) return [];
-    return evaluateDealStageGates(this.readinessInput(), ns);
+    return evaluateDealStageGates(this.readinessInput(), ns, { checkTokenFields: false });
   });
 
   protected readonly activityGroups = computed<ActivityGroup[]>(() =>
@@ -545,10 +600,27 @@ export class DealDetailComponent implements OnInit {
   }
 
   protected startStageChange(nextStage: string): void {
-    const classification = classifyDealTransition(this.currentStatus(), nextStage, this.canReopen());
+    const tokenAmt = Number(this.deal()?.['tokenAmount'] ?? 0);
+    const classification = classifyDealTransition(this.currentStatus(), nextStage, this.canReopen(), tokenAmt);
     if (classification.isNoOp) return;
     if (!classification.allowed) {
       this.toast.error(classification.disabledReason ?? 'Stage transition not allowed');
+      return;
+    }
+
+    if (classification.requiresTokenDetails) {
+      const d = this.deal();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const now = new Date();
+      this.pendingTargetStage.set(nextStage);
+      this.tokenForm = {
+        tokenAmount: tokenAmt > 0 ? tokenAmt : 500000,
+        tokenPaymentMode: String(d?.['tokenPaymentMode'] || 'RTGS'),
+        tokenPaidAt: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`,
+        paymentReference: '',
+        comment: '',
+      };
+      this.tokenModalOpen.set(true);
       return;
     }
 
@@ -570,6 +642,39 @@ export class DealDetailComponent implements OnInit {
     }
 
     this.executeStageChange(nextStage);
+  }
+
+  protected submitTokenModal(): void {
+    if (this.tokenForm.tokenAmount <= 0 || !this.tokenForm.tokenPaidAt) return;
+    const nextStage = this.pendingTargetStage() || 'Token Paid';
+    this.transitionSubmitting.set(true);
+    this.api.updateDealStage(this.dealId, {
+      status: nextStage,
+      tokenAmount: this.tokenForm.tokenAmount,
+      tokenPaymentMode: this.tokenForm.tokenPaymentMode,
+      tokenPaidAt: new Date(this.tokenForm.tokenPaidAt).toISOString(),
+      paymentReference: this.tokenForm.paymentReference.trim() || undefined,
+      comment: this.tokenForm.comment.trim() || undefined,
+    }).subscribe({
+      next: () => {
+        this.transitionSubmitting.set(false);
+        this.tokenModalOpen.set(false);
+        this.toast.success(`Booking token recorded & moved to ${nextStage}`);
+        this.load();
+      },
+      error: (err) => {
+        this.transitionSubmitting.set(false);
+        this.tokenModalOpen.set(false);
+        const parsed = parseDealStageError(err);
+        if (parsed.code === 'STAGE_GATE_FAILED' && parsed.missingRequirements.length > 0) {
+          this.gateBlockerTarget.set(parsed.targetStage || nextStage);
+          this.gateBlockerItems.set(parsed.missingRequirements);
+          this.gateBlockerOpen.set(true);
+        } else {
+          this.toast.error(parsed.message);
+        }
+      },
+    });
   }
 
   protected submitLostModal(): void {
